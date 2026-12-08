@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect IQ Messenger",
+        "data": {
+          "protocol": "Protocol",
+          "host": "Host (IP address or hostname)",
+          "port": "Port (optional)",
+          "api_version": "API version",
+          "username": "Username",
+          "password": "Password",
+          "client_id": "Client ID (token)",
+          "event_path": "Event path (optional)",
+          "allow_private_certificate": "Allow self-signed certificate"
+        },
+        "data_description": {
+          "api_version": "v1 uses Basic auth, v2/v3 use a bearer token.",
+          "event_path": "Leave empty for /api/<version>/event."
+        }
+      },
+      "reconfigure": {
+        "title": "Change IQ Messenger connection",
+        "data": {
+          "protocol": "Protocol",
+          "host": "Host (IP address or hostname)",
+          "port": "Port (optional)",
+          "api_version": "API version",
+          "username": "Username",
+          "password": "Password",
+          "client_id": "Client ID (token)",
+          "event_path": "Event path (optional)",
+          "allow_private_certificate": "Allow self-signed certificate"
+        },
+        "data_description": {
+          "api_version": "v1 uses Basic auth, v2/v3 use a bearer token.",
+          "event_path": "Leave empty for /api/<version>/event."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach IQ Messenger.",
+      "invalid_auth": "Username or password not accepted.",
+      "invalid_host": "Enter only an IP address or hostname, without http:// or slashes.",
+      "invalid_path": "Event path must start with /.",
+      "unknown": "Unexpected error, check the log."
+    },
+    "abort": {
+      "already_configured": "This system is already configured.",
+      "reconfigure_successful": "Connection updated.",
+      "reauth_successful": "Login updated."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_event": {
+        "name": "Last event",
+        "state": {
+          "ok": "Sent",
+          "error": "Failed"
+        }
+      }
+    }
+  },
+  "services": {
+    "send_event": {
+      "name": "Send event",
+      "description": "Send an event (alarm) to IQ Messenger via the REST API.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed when you have more than one system."
+        },
+        "event_code": {
+          "name": "Event code",
+          "description": "REST_API_EVENT_CODE configured in IQ Messenger."
+        },
+        "device_code": {
+          "name": "Device code",
+          "description": "Device / configuration item code (sent as configurationItemCode on v3)."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Text shown with the alarm. Templates allowed."
+        },
+        "location_name": {
+          "name": "Location",
+          "description": "Location name of the event."
+        },
+        "source": {
+          "name": "Source",
+          "description": "REST_API_SOURCE"
+        },
+        "category": {
+          "name": "Category",
+          "description": "REST_API_CATEGORY"
+        },
+        "type": {
+          "name": "Type",
+          "description": "REST_API_TYPE"
+        },
+        "phase": {
+          "name": "Phase",
+          "description": "REST_API_PHASE"
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "REST_API_PRIORITY"
+        },
+        "event_id": {
+          "name": "Event ID",
+          "description": "Optional own id, e.g. to link later phases to the same event."
+        },
+        "extra": {
+          "name": "Extra fields",
+          "description": "Raw JSON fields merged into the event body."
+        }
+      }
+    }
+  }
+}

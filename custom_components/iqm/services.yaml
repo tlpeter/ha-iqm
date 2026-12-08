@@ -1,0 +1,47 @@
+send_event:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    event_code:
+      required: true
+      example: DOORBELL
+      selector:
+        text:
+    device_code:
+      example: HA-VOORDEUR
+      selector:
+        text:
+    message:
+      example: "Er staat iemand aan de voordeur"
+      selector:
+        text:
+          multiline: true
+    location_name:
+      example: Voordeur
+      selector:
+        text:
+    source:
+      selector:
+        text:
+    category:
+      selector:
+        text:
+    type:
+      selector:
+        text:
+    phase:
+      selector:
+        text:
+    priority:
+      selector:
+        text:
+    event_id:
+      selector:
+        text:
+    extra:
+      advanced: true
+      selector:
+        object:

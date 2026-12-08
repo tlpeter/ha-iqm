@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IQ Messenger koppelen",
+        "data": {
+          "protocol": "Protocol",
+          "host": "Host (IP-adres of hostnaam)",
+          "port": "Poort (optioneel)",
+          "api_version": "API-versie",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "client_id": "Client-ID (token)",
+          "event_path": "Eventpad (optioneel)",
+          "allow_private_certificate": "Zelfondertekend certificaat toestaan"
+        },
+        "data_description": {
+          "api_version": "v1 gebruikt Basic-auth, v2/v3 een bearer-token.",
+          "event_path": "Leeg laten voor /api/<versie>/event."
+        }
+      },
+      "reconfigure": {
+        "title": "IQ Messenger verbinding wijzigen",
+        "data": {
+          "protocol": "Protocol",
+          "host": "Host (IP-adres of hostnaam)",
+          "port": "Poort (optioneel)",
+          "api_version": "API-versie",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "client_id": "Client-ID (token)",
+          "event_path": "Eventpad (optioneel)",
+          "allow_private_certificate": "Zelfondertekend certificaat toestaan"
+        },
+        "data_description": {
+          "api_version": "v1 gebruikt Basic-auth, v2/v3 een bearer-token.",
+          "event_path": "Leeg laten voor /api/<versie>/event."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "IQ Messenger is niet bereikbaar.",
+      "invalid_auth": "Gebruikersnaam of wachtwoord niet geaccepteerd.",
+      "invalid_host": "Vul alleen een IP-adres of hostnaam in, zonder http:// of slashes.",
+      "invalid_path": "Eventpad moet met / beginnen.",
+      "unknown": "Onverwachte fout, kijk in het logboek."
+    },
+    "abort": {
+      "already_configured": "Dit systeem is al ingesteld.",
+      "reconfigure_successful": "Verbinding bijgewerkt.",
+      "reauth_successful": "Inlog bijgewerkt."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_event": {
+        "name": "Laatste event",
+        "state": {
+          "ok": "Verzonden",
+          "error": "Mislukt"
+        }
+      }
+    }
+  },
+  "services": {
+    "send_event": {
+      "name": "Event versturen",
+      "description": "Stuur een event (alarm) naar IQ Messenger via de REST API.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "event_code": {
+          "name": "Eventcode",
+          "description": "REST_API_EVENT_CODE zoals ingesteld in IQ Messenger."
+        },
+        "device_code": {
+          "name": "Devicecode",
+          "description": "Device- of configuration-item-code (bij v3 verstuurd als configurationItemCode)."
+        },
+        "message": {
+          "name": "Bericht",
+          "description": "Tekst bij het alarm. Templates zijn toegestaan."
+        },
+        "location_name": {
+          "name": "Locatie",
+          "description": "Locatienaam van het event."
+        },
+        "source": {
+          "name": "Source",
+          "description": "REST_API_SOURCE"
+        },
+        "category": {
+          "name": "Category",
+          "description": "REST_API_CATEGORY"
+        },
+        "type": {
+          "name": "Type",
+          "description": "REST_API_TYPE"
+        },
+        "phase": {
+          "name": "Phase",
+          "description": "REST_API_PHASE"
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "REST_API_PRIORITY"
+        },
+        "event_id": {
+          "name": "Event-ID",
+          "description": "Optioneel eigen id, bijvoorbeeld om latere fases aan hetzelfde event te koppelen."
+        },
+        "extra": {
+          "name": "Extra velden",
+          "description": "Ruwe JSON-velden die aan de event-body worden toegevoegd."
+        }
+      }
+    }
+  }
+}
