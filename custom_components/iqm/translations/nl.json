@@ -30,7 +30,8 @@
           "allow_private_certificate": "Zelfondertekend certificaat toestaan"
         },
         "data_description": {
-          "event_path": "Leeg laten voor /api/v3/event."
+          "event_path": "Leeg laten voor /api/v3/event.",
+          "password": "Leeg laten om het huidige wachtwoord te houden."
         }
       },
       "reauth_confirm": {

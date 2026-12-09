@@ -30,7 +30,8 @@
           "allow_private_certificate": "Allow self-signed certificate"
         },
         "data_description": {
-          "event_path": "Leave empty for /api/v3/event."
+          "event_path": "Leave empty for /api/v3/event.",
+          "password": "Leave empty to keep the current password."
         }
       },
       "reauth_confirm": {

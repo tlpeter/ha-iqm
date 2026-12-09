@@ -227,3 +227,18 @@ async def test_subscription_webhook_via_cloudhook_mockrequest(hass, aioclient_mo
     await hass.async_block_till_done()
     assert resp.status == 200 and len(resps) == 1
     assert e.runtime_data.subscription.callbacks_received == 1
+
+
+async def test_reconfigure_keeps_password(hass, aioclient_mock):
+    aioclient_mock.post("http://iqm.local:8080/api/v2/token", json={"access_token": "t", "expires_in": 300})
+    aioclient_mock.post("http://iqm.local:9090/api/v2/token", json={"access_token": "t", "expires_in": 300})
+    aioclient_mock.get("http://iqm.local:9090/api/v3/version", status=404)
+    e = MockConfigEntry(domain="iqm", data={**DATA, "webhook_id": "w"}); e.add_to_hass(hass)
+    await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
+    r = await e.start_reconfigure_flow(hass)
+    new = {k: v for k, v in DATA.items() if k != "password"} | {"port": 9090}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], new)
+    assert r["reason"] == "reconfigure_successful"
+    assert e.data["password"] == "p" and e.data["port"] == 9090 and e.data["webhook_id"] == "w"
+    token_calls = [c for c in aioclient_mock.mock_calls if ":9090/api/v2/token" in str(c[1])]
+    assert token_calls[0][2]["password"] == "p"
