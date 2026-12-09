@@ -37,7 +37,7 @@ class IqmLastEventSensor(SensorEntity):
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
             manufacturer="IQ Messenger",
-            model=f"REST API {entry.runtime_data.api_version}",
+            model="REST API v3",
             configuration_url=entry.runtime_data.base_url,
             entry_type=DeviceEntryType.SERVICE,
         )

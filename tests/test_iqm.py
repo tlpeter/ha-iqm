@@ -5,7 +5,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-DATA = {"protocol":"http","host":"iqm.local","port":8080,"api_version":"v3","username":"u","password":"p","client_id":"web-rest-api","allow_private_certificate":False}
+DATA = {"protocol":"http","host":"iqm.local","port":8080,"username":"u","password":"p","client_id":"web-rest-api","allow_private_certificate":False}
 
 async def test_flow_and_send(hass: HomeAssistant, aioclient_mock):
     aioclient_mock.post("http://iqm.local:8080/api/v2/token", json={"access_token":"t","expires_in":300})
@@ -36,12 +36,14 @@ async def test_event_error(hass, aioclient_mock):
         await hass.services.async_call("iqm","send_event",{"event_code":"X"},blocking=True)
     assert hass.states.async_all("sensor")[0].state == "error"
 
-async def test_v1_basic(hass, aioclient_mock):
-    d = {**DATA, "api_version":"v1"}
-    aioclient_mock.get("http://iqm.local:8080", text="hi")
-    aioclient_mock.post("http://iqm.local:8080/api/v1/event", text="ok")
-    e = MockConfigEntry(domain="iqm", data=d); e.add_to_hass(hass)
+async def test_token_refresh(hass, aioclient_mock):
+    aioclient_mock.post("http://iqm.local:8080/api/v2/token", json={"access_token":"t1","expires_in":300,"refresh_token":"r1","refresh_expires_in":1800})
+    aioclient_mock.post("http://iqm.local:8080/api/v3/event", text="ok")
+    e = MockConfigEntry(domain="iqm", data=DATA); e.add_to_hass(hass)
     await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
+    e.runtime_data._token_expires = 0  # token verlopen
     await hass.services.async_call("iqm","send_event",{"event_code":"X","device_code":"D"},blocking=True)
-    call = aioclient_mock.mock_calls[-1]
-    assert call[2]["deviceCode"] == "D" and call[3]["Authorization"].startswith("Basic ")
+    token_calls = [c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/token")]
+    assert token_calls[-1][2]["grant_type"] == "refresh_token" and token_calls[-1][2]["refresh_token"] == "r1"
+    ev = aioclient_mock.mock_calls[-1]
+    assert ev[2]["configurationItemCode"] == "D" and ev[3]["Authorization"] == "Bearer t1"

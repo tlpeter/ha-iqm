@@ -21,16 +21,14 @@ from homeassistant.helpers.selector import (
 
 from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError
 from .const import (
-    API_VERSIONS,
     CONF_ALLOW_PRIVATE_CERT,
-    CONF_API_VERSION,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
     CONF_PROTOCOL,
     DEFAULT_CLIENT_ID,
+    DEFAULT_EVENT_PATH,
     DEFAULT_PROTOCOL,
     DOMAIN,
-    default_event_path,
 )
 
 
@@ -43,9 +41,6 @@ def _schema(defaults: Mapping[str, Any]) -> vol.Schema:
             vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
             vol.Optional(CONF_PORT, description={"suggested_value": defaults.get(CONF_PORT)}): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=65535)
-            ),
-            vol.Required(CONF_API_VERSION, default=defaults.get(CONF_API_VERSION, "v3")): SelectSelector(
-                SelectSelectorConfig(options=API_VERSIONS, mode=SelectSelectorMode.DROPDOWN)
             ),
             vol.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, "")): str,
             vol.Required(CONF_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
@@ -74,11 +69,10 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
             protocol=data[CONF_PROTOCOL],
             host=host,
             port=data.get(CONF_PORT),
-            api_version=data[CONF_API_VERSION],
             username=data[CONF_USERNAME],
             password=data[CONF_PASSWORD],
             client_id=data.get(CONF_CLIENT_ID) or DEFAULT_CLIENT_ID,
-            event_path=event_path or default_event_path(data[CONF_API_VERSION]),
+            event_path=event_path or DEFAULT_EVENT_PATH,
             allow_private_certificate=data.get(CONF_ALLOW_PRIVATE_CERT, False),
         )
         try:
@@ -102,7 +96,7 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
             errors = await self._validate(user_input)
             if not errors:
                 return self.async_create_entry(
-                    title=f"IQ Messenger {user_input[CONF_HOST]} ({user_input[CONF_API_VERSION]})",
+                    title=f"IQ Messenger {user_input[CONF_HOST]}",
                     data=user_input,
                 )
         return self.async_show_form(

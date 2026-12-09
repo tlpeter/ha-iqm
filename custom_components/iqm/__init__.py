@@ -47,16 +47,15 @@ from .const import (
     ATTR_SOURCE,
     ATTR_TYPE,
     CONF_ALLOW_PRIVATE_CERT,
-    CONF_API_VERSION,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
     CONF_PROTOCOL,
     DEFAULT_CLIENT_ID,
+    DEFAULT_EVENT_PATH,
     DOMAIN,
     EVENT_SENT,
     SERVICE_SEND_EVENT,
     SIGNAL_EVENT_RESULT,
-    default_event_path,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -86,17 +85,15 @@ SEND_EVENT_SCHEMA = vol.Schema(
 
 def _client_from_entry(hass: HomeAssistant, entry: ConfigEntry) -> IqmClient:
     data = entry.data
-    api_version = data[CONF_API_VERSION]
     return IqmClient(
         async_get_clientsession(hass),
         protocol=data[CONF_PROTOCOL],
         host=data[CONF_HOST],
         port=data.get(CONF_PORT),
-        api_version=api_version,
         username=data[CONF_USERNAME],
         password=data[CONF_PASSWORD],
         client_id=data.get(CONF_CLIENT_ID) or DEFAULT_CLIENT_ID,
-        event_path=data.get(CONF_EVENT_PATH) or default_event_path(api_version),
+        event_path=data.get(CONF_EVENT_PATH) or DEFAULT_EVENT_PATH,
         allow_private_certificate=data.get(CONF_ALLOW_PRIVATE_CERT, False),
     )
 
@@ -125,7 +122,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         entry: IqmConfigEntry = entries[0]
         client = entry.runtime_data
         payload = build_event_payload(
-            client.api_version,
             event_code=call.data[ATTR_EVENT_CODE],
             device_code=call.data[ATTR_DEVICE_CODE],
             source=call.data[ATTR_SOURCE],
@@ -178,7 +174,7 @@ def _notify(
     info = {
         "config_entry_id": entry.entry_id,
         "event_code": payload.get("eventCode"),
-        "device_code": payload.get("deviceCode") or payload.get("configurationItemCode"),
+        "device_code": payload.get("configurationItemCode"),
         "message": payload.get("message"),
         "ok": bool(result and result["ok"]),
         "status": result["status"] if result else None,
