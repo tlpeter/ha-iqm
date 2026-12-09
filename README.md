@@ -22,6 +22,8 @@ data:
   message: "Post! Binnentemperatuur {{ states('sensor.woonkamer_temperatuur') }} °C"
 ```
 
+Laat je `event_id` leeg, dan maakt de integratie zelf een id (`ha-…`), zodat reacties van IQM te koppelen zijn.
+
 Velden: `event_code` (verplicht), `device_code`, `source`, `category`, `type`, `phase`, `priority`,
 `message`, `location_name`, `event_id`, `extra` (ruwe JSON-velden), `config_entry_id` (bij meerdere systemen).
 `device_code` wordt als `configurationItemCode` verstuurd, net als in de IQM API Tool.
@@ -48,6 +50,60 @@ Met `response_variable` krijg je de verstuurde body en het antwoord van IQM teru
 ## Terugkoppeling
 - Sensor **Laatste event** (`ok` / `error`) met attributen `event_code`, `http_status`, `error`, `sent_at`.
 - HA-event `iqm_event_sent` na elke poging, bruikbaar als trigger (bijvoorbeeld een melding als het mislukt).
+
+## Van IQ Messenger naar Home Assistant
+
+Zet dit aan via **Instellingen → Apparaten & diensten → IQ Messenger → Configureren**:
+
+- **Opdrachten uit IQM-flows ontvangen**: leest `GET /v3/event`. Dat zijn events die een IQM-flow naar een
+  REST API-configuration item stuurt. Elk bericht wordt het HA-event `iqm_event_request` en de entity
+  **Opdracht van IQM**.
+- **Reacties op verstuurde events ontvangen**: leest `GET /v3/event/responses`, bijvoorbeeld een geaccepteerd alarm.
+  Elk bericht wordt het HA-event `iqm_event_response` en de entity **Reactie van IQM**. Het veld
+  `sent_event_code` laat zien op welk event van HA de reactie hoort (via het event-ID).
+
+Daarbij komen de diagnostische entities **Ontvangen** (lukt het ophalen) en **IQ Messenger versie**.
+
+Let op:
+- Uitlezen maakt de wachtrij in IQM leeg. Leest een ander systeem met dezelfde API-gebruiker ook deze
+  wachtrijen, gebruik dan een aparte API-gebruiker voor Home Assistant.
+- Opdrachten die ouder zijn dan 5 minuten (bijvoorbeeld terwijl HA uit stond) worden overgeslagen, zodat een
+  herstart geen oude acties in huis start.
+
+### Voorbeeld: actie in huis vanuit een IQM-flow
+
+```yaml
+alias: IQM zet de buitenlamp aan
+triggers:
+  - trigger: event
+    event_type: iqm_event_request
+    event_data:
+      event_code: LIGHT_ON
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.buitenlamp
+```
+
+### Voorbeeld: melding als een alarm geaccepteerd is
+
+```yaml
+alias: Brievenbus-alarm geaccepteerd
+triggers:
+  - trigger: event
+    event_type: iqm_event_response
+    event_data:
+      sent_event_code: MAIL
+actions:
+  - action: notify.mobile_app_telefoon
+    data:
+      message: "IQM: {{ trigger.event.data.response_code }} {{ trigger.event.data.message }}"
+```
+
+Velden van `iqm_event_request`: `id`, `timestamp`, `event_code`, `device_code`, `message`, `source`, `category`,
+`type`, `phase`, `priority`, `dialback`, `web_url`, `camera_url`, `raw`.
+Velden van `iqm_event_response`: `id`, `timestamp`, `response_code`, `message`, `device_code`, `device_name`,
+`sent_event_code`, `sent_message`, `raw`.
 
 ## Tests
 `python -m pytest --asyncio-mode=auto tests` (vereist `pytest-homeassistant-custom-component`).

@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -77,7 +79,8 @@ def build_event_payload(
     """Bouw de event-body zoals de IQM API Tool die verstuurt."""
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     payload: dict[str, Any] = {
-        "id": event_id,
+        # Altijd een id meesturen, zodat reacties van IQM aan dit event te koppelen zijn.
+        "id": event_id or f"ha-{uuid.uuid4().hex[:12]}",
         "timestamp": now,
         "eventCode": event_code,
         "source": source,
@@ -127,6 +130,8 @@ class IqmClient:
         self._token_expires = 0.0
         self._refresh_token: str | None = None
         self._refresh_expires = 0.0
+        # Laatst verstuurde events per id, om reacties van IQM eraan te koppelen.
+        self.sent: dict[str, dict[str, Any]] = {}
 
     async def _fetch_token(self, use_refresh: bool = False) -> str:
         if use_refresh and self._refresh_token:
@@ -199,8 +204,10 @@ class IqmClient:
         """Controleer de verbinding door een token op te halen."""
         await self._fetch_token()
 
-    async def send_event(self, payload: dict[str, Any]) -> IqmResult:
-        url = f"{self.base_url}{self.event_path}"
+    async def _request(self, method: str, path: str, payload: Any = None) -> IqmResult:
+        """Verstuur een geautoriseerd verzoek; bij 401 één keer opnieuw met een vers token."""
+        url = f"{self.base_url}{path}"
+        result: IqmResult | None = None
         for attempt in (1, 2):
             headers = {
                 "Authorization": await self._auth_header(force_new=attempt == 2),
@@ -208,8 +215,13 @@ class IqmClient:
             }
             started = time.monotonic()
             try:
-                async with self._session.post(
-                    url, json=payload, headers=headers, ssl=self._ssl, timeout=TIMEOUT
+                async with self._session.request(
+                    method,
+                    url,
+                    json=payload,
+                    headers=headers,
+                    ssl=self._ssl,
+                    timeout=TIMEOUT,
                 ) as resp:
                     text = await resp.text()
                     result = IqmResult(
@@ -223,8 +235,47 @@ class IqmClient:
             except TimeoutError as err:
                 raise IqmConnectionError("Time-out na 15 seconden") from err
 
-            # Verlopen token: één keer opnieuw proberen met een vers token.
             if result.status == 401 and attempt == 1:
                 continue
             return result
+        assert result is not None
         return result
+
+    async def send_event(self, payload: dict[str, Any]) -> IqmResult:
+        result = await self._request("POST", self.event_path, payload)
+        if result.ok and payload.get("id"):
+            self.sent[str(payload["id"])] = {
+                "event_code": payload.get("eventCode"),
+                "message": payload.get("message"),
+            }
+            while len(self.sent) > 500:
+                self.sent.pop(next(iter(self.sent)))
+        return result
+
+    async def get_json(self, path: str) -> Any:
+        """GET op de API; geeft de JSON terug of gooit IqmError."""
+        result = await self._request("GET", path)
+        if result.status in (401, 403):
+            raise IqmAuthError(f"Geen toegang tot {path} ({result.status}): {result.body[:200]}")
+        if not result.ok:
+            raise IqmError(f"{path} gaf status {result.status}: {result.body[:200]}")
+        if not result.body.strip():
+            return None
+        try:
+            return json.loads(result.body)
+        except ValueError as err:
+            raise IqmError(f"{path} gaf geen JSON terug") from err
+
+    async def take_event_requests(self) -> list[dict[str, Any]]:
+        """Opdrachten die een IQM-flow naar HA stuurt (GET /v3/event, leest de wachtrij leeg)."""
+        data = await self.get_json("/api/v3/event")
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    async def take_event_responses(self) -> list[dict[str, Any]]:
+        """Reacties op eerder verstuurde events (GET /v3/event/responses)."""
+        data = await self.get_json("/api/v3/event/responses")
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    async def get_version(self) -> dict[str, Any]:
+        data = await self.get_json("/api/v3/version")
+        return data if isinstance(data, dict) else {}
