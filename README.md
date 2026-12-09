@@ -53,7 +53,15 @@ Met `response_variable` krijg je de verstuurde body en het antwoord van IQM teru
 
 ## Van IQ Messenger naar Home Assistant
 
-Zet dit aan via **Instellingen → Apparaten & diensten → IQ Messenger → Configureren**:
+Zet dit aan via **Instellingen → Apparaten & diensten → IQ Messenger → Configureren**. Kies eerst hoe:
+
+- **Ophalen**: HA leest elke paar seconden de wachtrijen van API v3.
+- **Subscription**: IQ Messenger roept HA direct aan. Nodig: Nabu Casa (dan wordt automatisch een cloudhook
+  gebruikt) of een publieke externe URL. De integratie maakt de subscription zelf aan via `/v3/subscription`,
+  met een eigen HMAC-geheim. Een API-gebruiker heeft maar één subscription: een bestaande wordt omgezet naar HA.
+  Zet je het later terug naar Ophalen, of verwijder je de koppeling, dan wordt de subscription opgeruimd.
+
+Daarna kies je wat je wilt ontvangen:
 
 - **Opdrachten uit IQM-flows ontvangen**: leest `GET /v3/event`. Dat zijn events die een IQM-flow naar een
   REST API-configuration item stuurt. Elk bericht wordt het HA-event `iqm_event_request` en de entity
@@ -62,7 +70,20 @@ Zet dit aan via **Instellingen → Apparaten & diensten → IQ Messenger → Con
   Elk bericht wordt het HA-event `iqm_event_response` en de entity **Reactie van IQM**. Het veld
   `sent_event_code` laat zien op welk event van HA de reactie hoort (via het event-ID).
 
-Daarbij komen de diagnostische entities **Ontvangen** (lukt het ophalen) en **IQ Messenger versie**.
+Daarbij komen diagnostische entities: **IQ Messenger versie**, en bij Ophalen **Ontvangen** (lukt het ophalen),
+bij Subscription de sensor **Subscription** (status, callback-URL, laatst ontvangen bericht) en de knop
+**Subscription testen** (`POST /v3/subscription/test`).
+
+### Subscription: HMAC en het ruwe bericht
+Het exacte callback-formaat en de naam van de HMAC-header zijn niet gedocumenteerd in de OpenAPI-spec. Daarom:
+- Elk ontvangen bericht staat ruw in het logboek (niveau INFO) en in het attribuut `last_callback_body` van de
+  sensor **Subscription**, en wordt afgevuurd als `iqm_subscription_callback`.
+- De integratie zoekt headers met `signature` of `hmac` in de naam en controleert HMAC-SHA256 (hex of base64,
+  met of zonder `sha256=`). Klopt een handtekening niet, dan wordt het bericht geweigerd (HTTP 401).
+  Zonder handtekening-header wordt het geaccepteerd met `hmac_valid: null`.
+- Wil je alleen ondertekende opdrachten uitvoeren, voeg dan aan je automation de voorwaarde
+  `{{ trigger.event.data.hmac_valid == true }}` toe.
+- Timestamps in het IQM-formaat `dd-MM-yyyy HH:mm:ss` worden gelezen in de tijdzone van HA.
 
 Let op:
 - Uitlezen maakt de wachtrij in IQM leeg. Leest een ander systeem met dezelfde API-gebruiker ook deze

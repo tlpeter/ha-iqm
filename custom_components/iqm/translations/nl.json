@@ -65,6 +65,15 @@
       },
       "version": {
         "name": "IQ Messenger versie"
+      },
+      "subscription": {
+        "name": "Subscription",
+        "state": {
+          "active": "Actief",
+          "suspended": "Gepauzeerd",
+          "error": "Fout",
+          "unknown": "Onbekend"
+        }
       }
     },
     "binary_sensor": {
@@ -92,6 +101,11 @@
             }
           }
         }
+      }
+    },
+    "button": {
+      "test_subscription": {
+        "name": "Subscription testen"
       }
     }
   },
@@ -155,16 +169,25 @@
     "step": {
       "init": {
         "title": "Ontvangen van IQ Messenger",
-        "description": "Home Assistant leest regelmatig de wachtrijen van API v3. Uitlezen maakt de wachtrij leeg: gebruik een aparte API-gebruiker als een ander systeem deze wachtrijen ook leest.",
+        "description": "Kies hoe Home Assistant berichten van IQ Messenger ontvangt.\n\n**Ophalen**: Home Assistant leest elke paar seconden de wachtrijen van API v3.\n**Subscription**: IQ Messenger roept Home Assistant direct aan (Nabu Casa of een publieke externe URL nodig). De subscription wordt automatisch aangemaakt en vervangt een bestaande subscription van deze API-gebruiker.\n\nBeide maken de wachtrij leeg: gebruik een aparte API-gebruiker als een ander systeem deze ook leest.",
         "data": {
+          "receive_mode": "Ontvangen via",
           "poll_requests": "Opdrachten uit IQM-flows ontvangen",
           "poll_responses": "Reacties op verstuurde events ontvangen",
-          "scan_interval": "Ophaalinterval"
+          "scan_interval": "Ophaalinterval (alleen bij ophalen)"
         },
         "data_description": {
-          "poll_requests": "GET /v3/event: events die een IQM-flow naar een REST API-configuration item stuurt. Vuurt iqm_event_request af.",
-          "poll_responses": "GET /v3/event/responses: bijv. geaccepteerde alarmen. Vuurt iqm_event_response af."
+          "poll_requests": "Events die een IQM-flow naar een REST API-configuration item stuurt. Vuurt iqm_event_request af.",
+          "poll_responses": "Bijv. geaccepteerde alarmen. Vuurt iqm_event_response af."
         }
+      }
+    }
+  },
+  "selector": {
+    "receive_mode": {
+      "options": {
+        "poll": "Ophalen (GET elke paar seconden)",
+        "subscription": "Subscription (IQM roept Home Assistant aan)"
       }
     }
   }

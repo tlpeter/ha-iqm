@@ -9,10 +9,14 @@ from .api import IqmClient
 
 if TYPE_CHECKING:
     from .coordinator import IqmPoller
+    from .subscription import IqmSubscription
 
 
 @dataclass
 class IqmData:
     client: IqmClient
     poller: IqmPoller | None = None
+    subscription: IqmSubscription | None = None
+    receive_requests: bool = False
+    receive_responses: bool = False
     version: dict[str, Any] = field(default_factory=dict)

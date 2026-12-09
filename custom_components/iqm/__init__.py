@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
@@ -35,6 +37,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError, build_event_payload
 from .coordinator import IqmPoller
 from .models import IqmData
+from .subscription import IqmSubscription, async_delete_callback
 from .const import (
     ATTR_CATEGORY,
     ATTR_CONFIG_ENTRY_ID,
@@ -51,10 +54,16 @@ from .const import (
     CONF_ALLOW_PRIVATE_CERT,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
+    CONF_CALLBACK_URL,
+    CONF_HMAC_SECRET,
     CONF_POLL_REQUESTS,
     CONF_POLL_RESPONSES,
     CONF_PROTOCOL,
+    CONF_RECEIVE_MODE,
     CONF_SCAN_INTERVAL,
+    CONF_WEBHOOK_ID,
+    MODE_POLL,
+    MODE_SUBSCRIPTION,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
@@ -66,7 +75,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type IqmConfigEntry = ConfigEntry[IqmData]
@@ -209,17 +218,45 @@ async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
         _LOGGER.debug("Versie van IQ Messenger niet opgehaald: %s", err)
 
     options = entry.options
-    poll_requests = options.get(CONF_POLL_REQUESTS, False)
-    poll_responses = options.get(CONF_POLL_RESPONSES, False)
-    if poll_requests or poll_responses:
-        data.poller = IqmPoller(
+    receive_requests = options.get(CONF_POLL_REQUESTS, False)
+    receive_responses = options.get(CONF_POLL_RESPONSES, False)
+    mode = options.get(CONF_RECEIVE_MODE, MODE_POLL)
+    data.receive_requests = receive_requests
+    data.receive_responses = receive_responses
+    receiving = receive_requests or receive_responses
+
+    if receiving and mode == MODE_SUBSCRIPTION:
+        if not entry.data.get(CONF_WEBHOOK_ID) or not entry.data.get(CONF_HMAC_SECRET):
+            hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    **entry.data,
+                    CONF_WEBHOOK_ID: webhook.async_generate_id(),
+                    CONF_HMAC_SECRET: secrets.token_urlsafe(32),
+                },
+            )
+        data.subscription = IqmSubscription(
             hass,
             entry,
             client,
-            poll_requests=poll_requests,
-            poll_responses=poll_responses,
-            interval=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            receive_requests=receive_requests,
+            receive_responses=receive_responses,
         )
+        await data.subscription.async_start()
+        entry.async_on_unload(data.subscription.async_stop)
+    else:
+        # Niet (meer) via subscription: ruim een subscription op die naar ons wees,
+        # anders leest IQM de wachtrij leeg en komt er via ophalen niets binnen.
+        await _async_cleanup_subscription(hass, entry, client)
+        if receiving:
+            data.poller = IqmPoller(
+                hass,
+                entry,
+                client,
+                poll_requests=receive_requests,
+                poll_responses=receive_responses,
+                interval=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            )
 
     entry.runtime_data = data
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -228,6 +265,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
         # Pas ophalen als de entities bestaan, zodat de eerste opdracht niet verloren gaat.
         await data.poller.async_refresh()
     return True
+
+
+async def _async_cleanup_subscription(
+    hass: HomeAssistant, entry: ConfigEntry, client: IqmClient, *, update_entry: bool = True
+) -> None:
+    our_url = entry.data.get(CONF_CALLBACK_URL)
+    webhook_id = entry.data.get(CONF_WEBHOOK_ID)
+    if not webhook_id:
+        return
+    try:
+        existing = await client.get_subscription()
+        if existing and our_url and existing.get("callbackUrl") == our_url:
+            await client.delete_subscription()
+            _LOGGER.info("IQ Messenger subscription verwijderd (ontvangen staat niet meer op subscription)")
+    except IqmError as err:
+        _LOGGER.warning("IQ Messenger subscription niet opgeruimd: %s", err)
+        return
+    await async_delete_callback(hass, webhook_id)
+    if not update_entry:
+        return
+    hass.config_entries.async_update_entry(
+        entry,
+        data={k: v for k, v in entry.data.items() if k not in (CONF_WEBHOOK_ID, CONF_HMAC_SECRET, CONF_CALLBACK_URL)},
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Koppeling verwijderd: ruim de subscription in IQM op als die naar ons wees."""
+    if not entry.data.get(CONF_WEBHOOK_ID):
+        return
+    client = _client_from_entry(hass, entry)
+    await _async_cleanup_subscription(hass, entry, client, update_entry=False)
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: IqmConfigEntry) -> None:

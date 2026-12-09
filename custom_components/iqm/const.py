@@ -39,3 +39,13 @@ EVENT_REQUEST = "iqm_event_request"
 EVENT_RESPONSE = "iqm_event_response"
 SIGNAL_REQUEST = "iqm_request_{}"
 SIGNAL_RESPONSE = "iqm_response_{}"
+
+# Ontvangen via subscription (push)
+CONF_RECEIVE_MODE = "receive_mode"
+MODE_POLL = "poll"
+MODE_SUBSCRIPTION = "subscription"
+CONF_WEBHOOK_ID = "webhook_id"
+CONF_HMAC_SECRET = "hmac_secret"
+CONF_CALLBACK_URL = "callback_url"
+EVENT_CALLBACK = "iqm_subscription_callback"
+SIGNAL_SUBSCRIPTION = "iqm_subscription_{}"

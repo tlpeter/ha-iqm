@@ -36,12 +36,15 @@ from .const import (
     CONF_POLL_REQUESTS,
     CONF_POLL_RESPONSES,
     CONF_PROTOCOL,
+    CONF_RECEIVE_MODE,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    MODE_POLL,
+    MODE_SUBSCRIPTION,
 )
 
 
@@ -128,7 +131,8 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input[CONF_HOST] = user_input[CONF_HOST].strip()
             errors = await self._validate(user_input)
             if not errors:
-                return self.async_update_reload_and_abort(entry, data=user_input)
+                # Webhook-id en HMAC-geheim van een subscription bewaren
+                return self.async_update_reload_and_abort(entry, data={**entry.data, **user_input})
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=_schema(user_input or entry.data),
@@ -172,6 +176,13 @@ class IqmOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
+                    vol.Required(CONF_RECEIVE_MODE, default=opts.get(CONF_RECEIVE_MODE, MODE_POLL)): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[MODE_POLL, MODE_SUBSCRIPTION],
+                            translation_key="receive_mode",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                     vol.Required(CONF_POLL_REQUESTS, default=opts.get(CONF_POLL_REQUESTS, False)): bool,
                     vol.Required(CONF_POLL_RESPONSES, default=opts.get(CONF_POLL_RESPONSES, False)): bool,
                     vol.Required(
