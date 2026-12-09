@@ -202,7 +202,8 @@ class IqmSubscription:
     async def _handle_webhook(
         self, hass: HomeAssistant, webhook_id: str, request: web.Request
     ) -> web.Response:
-        body = await request.read()
+        # Via Nabu Casa komt een MockRequest binnen zonder .read(); .content.read() werkt voor beide.
+        body = await request.content.read()
         headers = dict(request.headers)
         hmac_valid, sig_headers = verify_hmac(self.secret, body, headers)
         text = body.decode("utf-8", errors="replace")
