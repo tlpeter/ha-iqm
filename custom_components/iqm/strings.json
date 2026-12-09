@@ -7,7 +7,6 @@
           "protocol": "Protocol",
           "host": "Host (IP address or hostname)",
           "port": "Port (optional)",
-          "api_version": "API version",
           "username": "Username",
           "password": "Password",
           "client_id": "Client ID (token)",
@@ -15,8 +14,7 @@
           "allow_private_certificate": "Allow self-signed certificate"
         },
         "data_description": {
-          "api_version": "v1 uses Basic auth, v2/v3 use a bearer token.",
-          "event_path": "Leave empty for /api/<version>/event."
+          "event_path": "Leave empty for /api/v3/event."
         }
       },
       "reconfigure": {
@@ -25,7 +23,6 @@
           "protocol": "Protocol",
           "host": "Host (IP address or hostname)",
           "port": "Port (optional)",
-          "api_version": "API version",
           "username": "Username",
           "password": "Password",
           "client_id": "Client ID (token)",
@@ -33,8 +30,7 @@
           "allow_private_certificate": "Allow self-signed certificate"
         },
         "data_description": {
-          "api_version": "v1 uses Basic auth, v2/v3 use a bearer token.",
-          "event_path": "Leave empty for /api/<version>/event."
+          "event_path": "Leave empty for /api/v3/event."
         }
       },
       "reauth_confirm": {
@@ -72,7 +68,7 @@
   "services": {
     "send_event": {
       "name": "Send event",
-      "description": "Send an event (alarm) to IQ Messenger via the REST API.",
+      "description": "Send an event (alarm) to IQ Messenger via the REST API v3.",
       "fields": {
         "config_entry_id": {
           "name": "IQ Messenger system",
@@ -84,7 +80,7 @@
         },
         "device_code": {
           "name": "Device code",
-          "description": "Device / configuration item code (sent as configurationItemCode on v3)."
+          "description": "Configuration item code (sent as configurationItemCode)."
         },
         "message": {
           "name": "Message",

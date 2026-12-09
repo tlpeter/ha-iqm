@@ -3,12 +3,11 @@
 DOMAIN = "iqm"
 
 CONF_PROTOCOL = "protocol"
-CONF_API_VERSION = "api_version"
 CONF_CLIENT_ID = "client_id"
 CONF_EVENT_PATH = "event_path"
 CONF_ALLOW_PRIVATE_CERT = "allow_private_certificate"
 
-API_VERSIONS = ["v1", "v2", "v3"]
+DEFAULT_EVENT_PATH = "/api/v3/event"
 DEFAULT_CLIENT_ID = "web-rest-api"
 DEFAULT_PROTOCOL = "https"
 
@@ -30,7 +29,3 @@ ATTR_EXTRA = "extra"
 
 SIGNAL_EVENT_RESULT = "iqm_event_result_{}"
 
-
-def default_event_path(api_version: str) -> str:
-    """Standaard eventpad per API-versie, gelijk aan de IQM API Tool."""
-    return f"/api/{api_version}/event"

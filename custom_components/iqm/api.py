@@ -1,14 +1,12 @@
-"""Kleine REST-client voor de IQ Messenger event-API.
+"""Kleine REST-client voor de IQ Messenger event-API v3.
 
-Gedrag is gelijk aan de IQM API Tool (tlpeter/iqm-api-tool):
-- v1: Basic-authenticatie met gebruikersnaam/wachtwoord
-- v2/v3: Bearer-token via POST /api/v2/token (password grant)
-- v3: deviceCode wordt als configurationItemCode verstuurd
+- Bearer-token via POST /api/v2/token (zelfde endpoint als de IQM API Tool)
+- Token wordt vernieuwd vóór het verloopt: eerst met refresh_token, anders opnieuw inloggen
+- deviceCode wordt als configurationItemCode verstuurd
 """
 
 from __future__ import annotations
 
-import base64
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -63,7 +61,6 @@ def compact(obj: dict[str, Any]) -> dict[str, Any]:
 
 
 def build_event_payload(
-    api_version: str,
     *,
     event_code: str,
     device_code: str = "",
@@ -95,10 +92,7 @@ def build_event_payload(
             "timestamp": now if location_name else "",
         },
     }
-    if api_version == "v3":
-        payload["configurationItemCode"] = device_code
-    else:
-        payload["deviceCode"] = device_code
+    payload["configurationItemCode"] = device_code
     if extra:
         payload.update(extra)
     return compact(payload)
@@ -114,7 +108,6 @@ class IqmClient:
         protocol: str,
         host: str,
         port: int | None,
-        api_version: str,
         username: str,
         password: str,
         client_id: str,
@@ -124,7 +117,7 @@ class IqmClient:
         self._session = session
         port_part = f":{port}" if port else ""
         self.base_url = f"{protocol}://{host}{port_part}"
-        self.api_version = api_version
+        self.api_version = "v3"
         self._username = username
         self._password = password
         self._client_id = client_id
@@ -132,19 +125,24 @@ class IqmClient:
         self._ssl: bool | None = False if (protocol == "https" and allow_private_certificate) else None
         self._token: str | None = None
         self._token_expires = 0.0
+        self._refresh_token: str | None = None
+        self._refresh_expires = 0.0
 
-    @property
-    def uses_token(self) -> bool:
-        return self.api_version in ("v2", "v3")
-
-    async def _fetch_token(self) -> str:
-        data = {
-            "grant_type": "password",
-            "client_id": self._client_id,
-            "username": self._username,
-            "password": self._password,
-            "scope": "openid",
-        }
+    async def _fetch_token(self, use_refresh: bool = False) -> str:
+        if use_refresh and self._refresh_token:
+            data = {
+                "grant_type": "refresh_token",
+                "client_id": self._client_id,
+                "refresh_token": self._refresh_token,
+            }
+        else:
+            data = {
+                "grant_type": "password",
+                "client_id": self._client_id,
+                "username": self._username,
+                "password": self._password,
+                "scope": "openid",
+            }
         try:
             async with self._session.post(
                 f"{self.base_url}/api/v2/token",
@@ -170,42 +168,42 @@ class IqmClient:
         token = body.get("access_token")
         if not token:
             raise IqmError("Geen access_token in het antwoord")
+        now = time.monotonic()
         expires_in = float(body.get("expires_in") or 300)
         self._token = token
-        self._token_expires = time.monotonic() + max(expires_in - 30, 10)
+        self._token_expires = now + max(expires_in - 30, 10)
+        self._refresh_token = body.get("refresh_token")
+        refresh_in = float(body.get("refresh_expires_in") or 0)
+        self._refresh_expires = now + max(refresh_in - 30, 0) if self._refresh_token else 0.0
         return token
 
-    async def _auth_header(self, force_refresh: bool = False) -> str:
-        if not self.uses_token:
-            raw = f"{self._username}:{self._password}".encode()
-            return "Basic " + base64.b64encode(raw).decode()
-        if force_refresh or not self._token or time.monotonic() >= self._token_expires:
+    async def _auth_header(self, force_new: bool = False) -> str:
+        now = time.monotonic()
+        if force_new or not self._token:
             await self._fetch_token()
+        elif now >= self._token_expires:
+            # refresh_expires_in 0 betekent bij Keycloak: geldig zolang de sessie loopt
+            can_refresh = self._refresh_token and (
+                self._refresh_expires == 0.0 or now < self._refresh_expires
+            )
+            if can_refresh:
+                try:
+                    await self._fetch_token(use_refresh=True)
+                except IqmError:
+                    await self._fetch_token()
+            else:
+                await self._fetch_token()
         return f"Bearer {self._token}"
 
     async def test_connection(self) -> None:
-        """Controleer de verbinding. Bij v2/v3 wordt een token opgehaald.
-
-        Bij v1 is er geen los testendpoint; dan controleren we alleen of de server antwoordt.
-        """
-        if self.uses_token:
-            await self._fetch_token()
-            return
-        try:
-            async with self._session.get(
-                self.base_url, ssl=self._ssl, timeout=TIMEOUT, allow_redirects=False
-            ):
-                return
-        except aiohttp.ClientError as err:
-            raise IqmConnectionError(str(err)) from err
-        except TimeoutError as err:
-            raise IqmConnectionError("Time-out na 15 seconden") from err
+        """Controleer de verbinding door een token op te halen."""
+        await self._fetch_token()
 
     async def send_event(self, payload: dict[str, Any]) -> IqmResult:
         url = f"{self.base_url}{self.event_path}"
         for attempt in (1, 2):
             headers = {
-                "Authorization": await self._auth_header(force_refresh=attempt == 2),
+                "Authorization": await self._auth_header(force_new=attempt == 2),
                 "Accept": "application/json, text/plain, */*",
             }
             started = time.monotonic()
@@ -226,7 +224,7 @@ class IqmClient:
                 raise IqmConnectionError("Time-out na 15 seconden") from err
 
             # Verlopen token: één keer opnieuw proberen met een vers token.
-            if result.status == 401 and self.uses_token and attempt == 1:
+            if result.status == 401 and attempt == 1:
                 continue
             return result
         return result

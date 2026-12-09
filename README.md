@@ -1,7 +1,8 @@
 # IQ Messenger voor Home Assistant
 
 Custom integratie die vanuit automations events (alarmen) naar IQ Messenger stuurt via de REST API.
-Ondersteunt API v1 (Basic-auth), v2 en v3 (bearer-token via `/api/v2/token`, automatisch vernieuwd).
+Gebruikt de REST API v3 met een bearer-token via `/api/v2/token`. Het token wordt vóór het verlopen vernieuwd
+(met de `refresh_token`, of opnieuw inloggen als dat niet lukt).
 
 ## Installeren
 - **HACS**: voeg deze repository toe als *custom repository* (type Integration) en installeer **IQ Messenger**.
@@ -23,7 +24,7 @@ data:
 
 Velden: `event_code` (verplicht), `device_code`, `source`, `category`, `type`, `phase`, `priority`,
 `message`, `location_name`, `event_id`, `extra` (ruwe JSON-velden), `config_entry_id` (bij meerdere systemen).
-Bij v3 wordt `device_code` als `configurationItemCode` verstuurd, net als in de IQM API Tool.
+`device_code` wordt als `configurationItemCode` verstuurd, net als in de IQM API Tool.
 
 ### Voorbeeld-automation
 
