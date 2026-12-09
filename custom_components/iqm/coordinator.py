@@ -11,7 +11,7 @@ en doorgegeven aan de event-entities.
 from __future__ import annotations
 
 from collections import deque
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -67,6 +67,55 @@ def normalize_response(raw: dict[str, Any], sent: dict[str, dict[str, Any]]) -> 
     }
 
 
+def parse_iqm_time(value: Any) -> datetime | None:
+    """Lees een IQM-timestamp: ISO 8601, of 'dd-MM-yyyy HH:mm:ss' (zoals in de IQM-logs).
+
+    Zonder tijdzone nemen we de tijdzone van Home Assistant aan.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return None
+    parsed = dt_util.parse_datetime(text)
+    if parsed is None:
+        for fmt in ("%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M:%S.%f", "%d-%m-%Y %H:%M"):
+            try:
+                parsed = datetime.strptime(text, fmt)
+                break
+            except ValueError:
+                continue
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    return parsed
+
+
+def is_too_old(raw: dict[str, Any]) -> bool:
+    sent_at = parse_iqm_time(raw.get("timestamp"))
+    return bool(sent_at and dt_util.utcnow() - sent_at > MAX_REQUEST_AGE)
+
+
+def dispatch_request(hass: HomeAssistant, entry_id: str, raw: dict[str, Any], extra: dict[str, Any] | None = None) -> bool:
+    """Vuur een opdracht af als HA-event en naar de entity. False als hij te oud is."""
+    if is_too_old(raw):
+        _LOGGER.warning(
+            "Oude opdracht uit IQ Messenger overgeslagen (%s, %s)", raw.get("eventCode"), raw.get("timestamp")
+        )
+        return False
+    data = {"config_entry_id": entry_id, **normalize_request(raw), **(extra or {})}
+    hass.bus.async_fire(EVENT_REQUEST, data)
+    async_dispatcher_send(hass, SIGNAL_REQUEST.format(entry_id), data)
+    return True
+
+
+def dispatch_response(
+    hass: HomeAssistant, entry_id: str, raw: dict[str, Any], sent: dict[str, dict[str, Any]], extra: dict[str, Any] | None = None
+) -> None:
+    data = {"config_entry_id": entry_id, **normalize_response(raw, sent), **(extra or {})}
+    hass.bus.async_fire(EVENT_RESPONSE, data)
+    async_dispatcher_send(hass, SIGNAL_RESPONSE.format(entry_id), data)
+
+
 class IqmPoller(DataUpdateCoordinator[dict[str, Any]]):
     """Vraagt periodiek de wachtrijen van IQ Messenger uit."""
 
@@ -115,29 +164,13 @@ class IqmPoller(DataUpdateCoordinator[dict[str, Any]]):
         except IqmError as err:
             raise UpdateFailed(str(err)) from err
 
-        now = dt_util.utcnow()
         for raw in requests:
-            if not self._is_new("req", raw):
-                continue
-            sent_at = dt_util.parse_datetime(str(raw.get("timestamp") or ""))
-            if sent_at and sent_at.tzinfo and now - sent_at > MAX_REQUEST_AGE:
-                _LOGGER.warning(
-                    "Oude opdracht uit IQ Messenger overgeslagen (%s, %s)",
-                    raw.get("eventCode"),
-                    raw.get("timestamp"),
-                )
-                continue
-            data = {"config_entry_id": entry_id, **normalize_request(raw)}
-            self.counts["requests"] += 1
-            self.hass.bus.async_fire(EVENT_REQUEST, data)
-            async_dispatcher_send(self.hass, SIGNAL_REQUEST.format(entry_id), data)
+            if self._is_new("req", raw) and dispatch_request(self.hass, entry_id, raw, {"via": "poll"}):
+                self.counts["requests"] += 1
 
         for raw in responses:
-            if not self._is_new("resp", raw):
-                continue
-            data = {"config_entry_id": entry_id, **normalize_response(raw, self.client.sent)}
-            self.counts["responses"] += 1
-            self.hass.bus.async_fire(EVENT_RESPONSE, data)
-            async_dispatcher_send(self.hass, SIGNAL_RESPONSE.format(entry_id), data)
+            if self._is_new("resp", raw):
+                dispatch_response(self.hass, entry_id, raw, self.client.sent, {"via": "poll"})
+                self.counts["responses"] += 1
 
         return {"last_poll": dt_util.utcnow().isoformat(), **self.counts}

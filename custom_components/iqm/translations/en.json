@@ -65,6 +65,15 @@
       },
       "version": {
         "name": "IQ Messenger version"
+      },
+      "subscription": {
+        "name": "Subscription",
+        "state": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "error": "Error",
+          "unknown": "Unknown"
+        }
       }
     },
     "binary_sensor": {
@@ -92,6 +101,11 @@
             }
           }
         }
+      }
+    },
+    "button": {
+      "test_subscription": {
+        "name": "Test subscription"
       }
     }
   },
@@ -155,16 +169,25 @@
     "step": {
       "init": {
         "title": "Receive from IQ Messenger",
-        "description": "Home Assistant regularly reads the API v3 queues. Reading empties the queue: use a separate API user if another system also reads these queues.",
+        "description": "Choose how Home Assistant receives messages from IQ Messenger.\n\n**Poll**: Home Assistant reads the API v3 queues every few seconds.\n**Subscription**: IQ Messenger calls Home Assistant directly (needs Nabu Casa or a public external URL). The subscription is created automatically and replaces an existing subscription of this API user.\n\nBoth empty the queue: use a separate API user if another system also reads it.",
         "data": {
+          "receive_mode": "Receive via",
           "poll_requests": "Receive requests from IQM flows",
           "poll_responses": "Receive responses to sent events",
-          "scan_interval": "Poll interval"
+          "scan_interval": "Poll interval (poll only)"
         },
         "data_description": {
-          "poll_requests": "GET /v3/event: events an IQM flow sends to a REST API configuration item. Fires iqm_event_request.",
-          "poll_responses": "GET /v3/event/responses: e.g. accepted alarms. Fires iqm_event_response."
+          "poll_requests": "Events an IQM flow sends to a REST API configuration item. Fires iqm_event_request.",
+          "poll_responses": "E.g. accepted alarms. Fires iqm_event_response."
         }
+      }
+    }
+  },
+  "selector": {
+    "receive_mode": {
+      "options": {
+        "poll": "Poll (GET every few seconds)",
+        "subscription": "Subscription (IQM calls Home Assistant)"
       }
     }
   }

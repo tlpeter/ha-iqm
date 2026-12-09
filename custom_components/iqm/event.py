@@ -17,13 +17,13 @@ from .entity import device_info
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    poller = entry.runtime_data.poller
-    if poller is None:
+    data = entry.runtime_data
+    if data.poller is None and data.subscription is None:
         return
     entities: list[EventEntity] = []
-    if poller.poll_requests:
+    if data.receive_requests:
         entities.append(IqmEvent(entry, "request", SIGNAL_REQUEST, "mdi:message-arrow-left-outline"))
-    if poller.poll_responses:
+    if data.receive_responses:
         entities.append(IqmEvent(entry, "response", SIGNAL_RESPONSE, "mdi:message-reply-text-outline"))
     async_add_entities(entities)
 

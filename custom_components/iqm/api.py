@@ -279,3 +279,42 @@ class IqmClient:
     async def get_version(self) -> dict[str, Any]:
         data = await self.get_json("/api/v3/version")
         return data if isinstance(data, dict) else {}
+
+    # ---------- subscriptions (push van IQM naar een callback-URL) ----------
+
+    async def get_subscription(self) -> dict[str, Any] | None:
+        result = await self._request("GET", "/api/v3/subscription")
+        if result.status == 404:
+            return None
+        if not result.ok:
+            raise IqmError(f"Subscription ophalen gaf status {result.status}: {result.body[:200]}")
+        return json.loads(result.body) if result.body.strip() else {}
+
+    async def create_subscription(self, services: list[str], callback_url: str, hmac_secret: str) -> dict[str, Any]:
+        result = await self._request(
+            "POST",
+            "/api/v3/subscription",
+            {"subscribedServices": services, "callbackUrl": callback_url, "hmacSecret": hmac_secret},
+        )
+        if not result.ok:
+            raise IqmError(f"Subscription aanmaken gaf status {result.status}: {result.body[:200]}")
+        return json.loads(result.body) if result.body.strip() else {}
+
+    async def patch_subscription(self, fields: dict[str, Any]) -> dict[str, Any]:
+        result = await self._request("PATCH", "/api/v3/subscription", fields)
+        if not result.ok:
+            raise IqmError(f"Subscription bijwerken gaf status {result.status}: {result.body[:200]}")
+        return json.loads(result.body) if result.body.strip() else {}
+
+    async def delete_subscription(self) -> None:
+        result = await self._request("DELETE", "/api/v3/subscription")
+        if not result.ok and result.status != 404:
+            raise IqmError(f"Subscription verwijderen gaf status {result.status}: {result.body[:200]}")
+
+    async def test_subscription(self) -> dict[str, Any]:
+        result = await self._request("POST", "/api/v3/subscription/test")
+        if result.status == 504:
+            return {"statusCode": None, "message": "IQM kreeg geen antwoord van de callback-URL (time-out)."}
+        if not result.ok:
+            raise IqmError(f"Subscription-test gaf status {result.status}: {result.body[:200]}")
+        return json.loads(result.body) if result.body.strip() else {}
