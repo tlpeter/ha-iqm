@@ -194,3 +194,29 @@ async def test_switch_back_to_poll_removes_subscription(hass, aioclient_mock):
     await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
     assert any(c[0] == "DELETE" for c in aioclient_mock.mock_calls)
     assert "webhook_id" not in e.data and e.runtime_data.poller is not None
+
+
+async def test_subscription_webhook_via_cloudhook_mockrequest(hass, aioclient_mock):
+    """Nabu Casa levert een MockRequest af (geen .read())."""
+    import json as js
+    from unittest.mock import patch
+    from homeassistant.components import webhook
+    from homeassistant.setup import async_setup_component
+    from homeassistant.util.aiohttp import MockRequest
+    from pytest_homeassistant_custom_component.common import async_capture_events
+    await async_setup_component(hass, "webhook", {})
+    base = "http://iqm.local:8080"
+    aioclient_mock.post(f"{base}/api/v2/token", json={"access_token": "t", "expires_in": 300})
+    aioclient_mock.get(f"{base}/api/v3/subscription", status=404)
+    aioclient_mock.post(f"{base}/api/v3/subscription", json={"id": 1})
+    e = MockConfigEntry(domain="iqm", data=DATA, options={"receive_mode": "subscription", "poll_requests": True, "poll_responses": True})
+    e.add_to_hass(hass)
+    with patch("custom_components.iqm.subscription.async_callback_url", return_value="https://hooks.nabu.casa/abc"):
+        await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
+    resps = async_capture_events(hass, "iqm_event_response")
+    body = js.dumps({"recipient": "PUMP-001", "payload": {"id": "A", "responseCode": "callback"}}).encode()
+    req = MockRequest(content=body, mock_source="cloud", headers={"Content-Type": "application/json"}, method="POST")
+    resp = await webhook.async_handle_webhook(hass, e.data["webhook_id"], req)
+    await hass.async_block_till_done()
+    assert resp.status == 200 and len(resps) == 1
+    assert e.runtime_data.subscription.callbacks_received == 1
