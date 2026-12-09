@@ -62,6 +62,36 @@
           "ok": "Sent",
           "error": "Failed"
         }
+      },
+      "version": {
+        "name": "IQ Messenger version"
+      }
+    },
+    "binary_sensor": {
+      "connected": {
+        "name": "Receiving"
+      }
+    },
+    "event": {
+      "request": {
+        "name": "Request from IQM",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "request": "Request"
+            }
+          }
+        }
+      },
+      "response": {
+        "name": "Response from IQM",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "response": "Response"
+            }
+          }
+        }
       }
     }
   },
@@ -112,11 +142,28 @@
         },
         "event_id": {
           "name": "Event ID",
-          "description": "Optional own id, e.g. to link later phases to the same event."
+          "description": "Leave empty for an automatic id. IQM responses (iqm_event_response) carry the same id."
         },
         "extra": {
           "name": "Extra fields",
           "description": "Raw JSON fields merged into the event body."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Receive from IQ Messenger",
+        "description": "Home Assistant regularly reads the API v3 queues. Reading empties the queue: use a separate API user if another system also reads these queues.",
+        "data": {
+          "poll_requests": "Receive requests from IQM flows",
+          "poll_responses": "Receive responses to sent events",
+          "scan_interval": "Poll interval"
+        },
+        "data_description": {
+          "poll_requests": "GET /v3/event: events an IQM flow sends to a REST API configuration item. Fires iqm_event_request.",
+          "poll_responses": "GET /v3/event/responses: e.g. accepted alarms. Fires iqm_event_response."
         }
       }
     }

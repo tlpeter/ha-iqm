@@ -1,4 +1,4 @@
-"""IQ Messenger integratie: stuur events vanuit Home Assistant naar IQ Messenger."""
+"""IQ Messenger integratie: events naar IQ Messenger sturen en opdrachten/reacties ophalen."""
 
 from __future__ import annotations
 
@@ -33,6 +33,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError, build_event_payload
+from .coordinator import IqmPoller
+from .models import IqmData
 from .const import (
     ATTR_CATEGORY,
     ATTR_CONFIG_ENTRY_ID,
@@ -49,7 +51,11 @@ from .const import (
     CONF_ALLOW_PRIVATE_CERT,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
+    CONF_POLL_REQUESTS,
+    CONF_POLL_RESPONSES,
     CONF_PROTOCOL,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
     DOMAIN,
@@ -60,10 +66,10 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-type IqmConfigEntry = ConfigEntry[IqmClient]
+type IqmConfigEntry = ConfigEntry[IqmData]
 
 SEND_EVENT_SCHEMA = vol.Schema(
     {
@@ -120,7 +126,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError("Er is geen actief IQ Messenger systeem ingesteld")
 
         entry: IqmConfigEntry = entries[0]
-        client = entry.runtime_data
+        client = entry.runtime_data.client
         payload = build_event_payload(
             event_code=call.data[ATTR_EVENT_CODE],
             device_code=call.data[ATTR_DEVICE_CODE],
@@ -173,6 +179,7 @@ def _notify(
     """Meld het resultaat aan de sensor en als HA-event (voor automations)."""
     info = {
         "config_entry_id": entry.entry_id,
+        "event_id": payload.get("id"),
         "event_code": payload.get("eventCode"),
         "device_code": payload.get("configurationItemCode"),
         "message": payload.get("message"),
@@ -195,9 +202,36 @@ async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
     except IqmError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
-    entry.runtime_data = client
+    data = IqmData(client=client)
+    try:
+        data.version = await client.get_version()
+    except IqmError as err:
+        _LOGGER.debug("Versie van IQ Messenger niet opgehaald: %s", err)
+
+    options = entry.options
+    poll_requests = options.get(CONF_POLL_REQUESTS, False)
+    poll_responses = options.get(CONF_POLL_RESPONSES, False)
+    if poll_requests or poll_responses:
+        data.poller = IqmPoller(
+            hass,
+            entry,
+            client,
+            poll_requests=poll_requests,
+            poll_responses=poll_responses,
+            interval=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+        )
+
+    entry.runtime_data = data
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if data.poller is not None:
+        # Pas ophalen als de entities bestaan, zodat de eerste opdracht niet verloren gaat.
+        await data.poller.async_refresh()
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: IqmConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:

@@ -7,10 +7,19 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -24,7 +33,11 @@ from .const import (
     CONF_ALLOW_PRIVATE_CERT,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
+    CONF_POLL_REQUESTS,
+    CONF_POLL_RESPONSES,
     CONF_PROTOCOL,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
     DEFAULT_PROTOCOL,
@@ -55,6 +68,11 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
     """Stel een IQ Messenger systeem in."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return IqmOptionsFlow()
 
     async def _validate(self, data: dict[str, Any]) -> dict[str, str]:
         errors: dict[str, str] = {}
@@ -139,4 +157,28 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+        )
+
+
+class IqmOptionsFlow(OptionsFlow):
+    """Instellingen voor ophalen uit IQ Messenger (IQM → HA)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+            return self.async_create_entry(data=user_input)
+        opts = self.config_entry.options
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_POLL_REQUESTS, default=opts.get(CONF_POLL_REQUESTS, False)): bool,
+                    vol.Required(CONF_POLL_RESPONSES, default=opts.get(CONF_POLL_RESPONSES, False)): bool,
+                    vol.Required(
+                        CONF_SCAN_INTERVAL, default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+                    ): NumberSelector(
+                        NumberSelectorConfig(min=2, max=300, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
+                    ),
+                }
+            ),
         )

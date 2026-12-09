@@ -29,3 +29,13 @@ ATTR_EXTRA = "extra"
 
 SIGNAL_EVENT_RESULT = "iqm_event_result_{}"
 
+# IQM → HA (ophalen uit de wachtrijen van API v3)
+CONF_POLL_REQUESTS = "poll_requests"
+CONF_POLL_RESPONSES = "poll_responses"
+CONF_SCAN_INTERVAL = "scan_interval"
+DEFAULT_SCAN_INTERVAL = 5
+
+EVENT_REQUEST = "iqm_event_request"
+EVENT_RESPONSE = "iqm_event_response"
+SIGNAL_REQUEST = "iqm_request_{}"
+SIGNAL_RESPONSE = "iqm_response_{}"
