@@ -75,14 +75,11 @@ bij Subscription de sensor **Subscription** (status, callback-URL, laatst ontvan
 **Subscription testen** (`POST /v3/subscription/test`).
 
 ### Subscription: HMAC en het ruwe bericht
-Het exacte callback-formaat en de naam van de HMAC-header zijn niet gedocumenteerd in de OpenAPI-spec. Daarom:
+Het exacte callback-formaat is niet gedocumenteerd in de OpenAPI-spec. Daarom:
 - Elk ontvangen bericht staat ruw in het logboek (niveau INFO) en in het attribuut `last_callback_body` van de
   sensor **Subscription**, en wordt afgevuurd als `iqm_subscription_callback`.
-- De integratie zoekt headers met `signature` of `hmac` in de naam en controleert HMAC-SHA256 (hex of base64,
-  met of zonder `sha256=`). Klopt een handtekening niet, dan wordt het bericht geweigerd (HTTP 401).
-  Zonder handtekening-header wordt het geaccepteerd met `hmac_valid: null`.
-- Wil je alleen ondertekende opdrachten uitvoeren, voeg dan aan je automation de voorwaarde
-  `{{ trigger.event.data.hmac_valid == true }}` toe.
+- IQ Messenger ondertekent elk bericht met de header `X-HMAC-Signature` (HMAC-SHA256 met het geheim van de
+  subscription). Berichten zonder geldige handtekening worden geweigerd (HTTP 401).
 - Timestamps in het IQM-formaat `dd-MM-yyyy HH:mm:ss` worden gelezen in de tijdzone van HA.
 
 Let op:

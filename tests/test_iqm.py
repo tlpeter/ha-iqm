@@ -161,12 +161,17 @@ async def test_subscription_webhook(hass, aioclient_mock, hass_client_no_auth):
     assert len(resps) == 1 and resps[0].data["response_code"] == "callback" and resps[0].data["device_code"] == "PUMP-001"
     assert resps[0].data["hmac_valid"] is True and raw_cb
 
-    # opdracht zonder handtekening-header: geaccepteerd, hmac_valid None
+    # opdracht zonder handtekening: geweigerd
     from homeassistant.util import dt as dt_util
     body2 = js.dumps({"recipient": "HA-THUIS", "payload": {"id": "r", "timestamp": dt_util.now().strftime("%d-%m-%Y %H:%M:%S"), "eventCode": "LIGHT_ON"}}).encode()
     r = await client.post(f"/api/webhook/{wid}", data=body2)
+    assert r.status == 401; await hass.async_block_till_done()
+    assert reqs == []
+    # met X-HMAC-Signature: doorgegeven
+    sig2 = hm.new(secret.encode(), body2, hashlib.sha256).hexdigest()
+    r = await client.post(f"/api/webhook/{wid}", data=body2, headers={"X-HMAC-Signature": sig2})
     assert r.status == 200; await hass.async_block_till_done()
-    assert reqs and reqs[0].data["event_code"] == "LIGHT_ON" and reqs[0].data["device_code"] == "HA-THUIS" and reqs[0].data["hmac_valid"] is None
+    assert reqs and reqs[0].data["event_code"] == "LIGHT_ON" and reqs[0].data["device_code"] == "HA-THUIS" and reqs[0].data["hmac_valid"] is True
 
     # verkeerde handtekening: geweigerd
     r = await client.post(f"/api/webhook/{wid}", data=body, headers={"X-Signature": "sha256=deadbeef"})
@@ -175,7 +180,7 @@ async def test_subscription_webhook(hass, aioclient_mock, hass_client_no_auth):
 
     states = {s.entity_id: s for s in hass.states.async_all()}
     sub = [s for k, s in states.items() if k.startswith("sensor.") and "callback_url" in s.attributes][0]
-    assert sub.attributes["callbacks_received"] == 3 and "PUMP-001" in sub.attributes["last_callback_body"]
+    assert sub.attributes["callbacks_received"] == 4 and "PUMP-001" in sub.attributes["last_callback_body"]
     btn = [k for k in states if k.startswith("button.")][0]
     await hass.services.async_call("button", "press", {"entity_id": btn}, blocking=True)
     assert not [k for k in states if k.startswith("binary_sensor.")]  # geen polling-sensor bij subscription
@@ -215,7 +220,9 @@ async def test_subscription_webhook_via_cloudhook_mockrequest(hass, aioclient_mo
         await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
     resps = async_capture_events(hass, "iqm_event_response")
     body = js.dumps({"recipient": "PUMP-001", "payload": {"id": "A", "responseCode": "callback"}}).encode()
-    req = MockRequest(content=body, mock_source="cloud", headers={"Content-Type": "application/json"}, method="POST")
+    import hashlib, hmac as hm
+    sig = hm.new(e.data["hmac_secret"].encode(), body, hashlib.sha256).hexdigest()
+    req = MockRequest(content=body, mock_source="cloud", headers={"Content-Type": "application/json", "X-HMAC-Signature": sig}, method="POST")
     resp = await webhook.async_handle_webhook(hass, e.data["webhook_id"], req)
     await hass.async_block_till_done()
     assert resp.status == 200 and len(resps) == 1

@@ -72,9 +72,9 @@ async def async_delete_callback(hass: HomeAssistant, webhook_id: str) -> None:
 def verify_hmac(secret: str, body: bytes, headers: dict[str, str]) -> tuple[bool | None, list[str]]:
     """Controleer de HMAC-handtekening.
 
-    Het precieze header-formaat van IQM is (nog) niet gedocumenteerd. We zoeken headers met
-    'signature' of 'hmac' in de naam en accepteren HMAC-SHA256 als hex of base64, met of zonder
-    'sha256='-voorvoegsel. Geeft (None, []) als er geen handtekening-header is.
+    IQM stuurt de header X-HMAC-Signature mee (vastgesteld met /v3/subscription/test).
+    We zoeken headers met 'signature' of 'hmac' in de naam en accepteren HMAC-SHA256 als hex of
+    base64, met of zonder 'sha256='-voorvoegsel. Geeft (None, []) als er geen handtekening-header is.
     """
     sig_headers = {k: v for k, v in headers.items() if "signature" in k.lower() or "hmac" in k.lower()}
     if not sig_headers:
@@ -224,9 +224,12 @@ class IqmSubscription:
         }
         self._notify()
 
-        if hmac_valid is False:
+        if hmac_valid is not True:
+            # Alleen berichten met een geldige X-HMAC-Signature: zonder die controle kan iedereen
+            # die de webhook-URL kent opdrachten naar Home Assistant sturen.
             _LOGGER.warning(
-                "IQ Messenger callback geweigerd: HMAC-handtekening klopt niet (headers %s)", sig_headers
+                "IQ Messenger callback geweigerd: %s",
+                "geen HMAC-handtekening" if hmac_valid is None else f"HMAC klopt niet ({sig_headers})",
             )
             return web.Response(status=401)
 
