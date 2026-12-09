@@ -48,7 +48,8 @@ from .const import (
 )
 
 
-def _schema(defaults: Mapping[str, Any]) -> vol.Schema:
+def _schema(defaults: Mapping[str, Any], *, password_optional: bool = False) -> vol.Schema:
+    password_key = vol.Optional(CONF_PASSWORD) if password_optional else vol.Required(CONF_PASSWORD)
     return vol.Schema(
         {
             vol.Required(CONF_PROTOCOL, default=defaults.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)): SelectSelector(
@@ -59,7 +60,7 @@ def _schema(defaults: Mapping[str, Any]) -> vol.Schema:
                 vol.Coerce(int), vol.Range(min=1, max=65535)
             ),
             vol.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, "")): str,
-            vol.Required(CONF_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            password_key: TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Optional(CONF_CLIENT_ID, default=defaults.get(CONF_CLIENT_ID, DEFAULT_CLIENT_ID)): str,
             vol.Optional(CONF_EVENT_PATH, description={"suggested_value": defaults.get(CONF_EVENT_PATH)}): str,
             vol.Optional(CONF_ALLOW_PRIVATE_CERT, default=defaults.get(CONF_ALLOW_PRIVATE_CERT, False)): bool,
@@ -129,13 +130,19 @@ class IqmConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input[CONF_HOST] = user_input[CONF_HOST].strip()
+            # Leeg wachtwoord = huidige wachtwoord houden
+            if not user_input.get(CONF_PASSWORD):
+                user_input[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
+            # Leeggemaakte optionele velden echt leegmaken
+            for key in (CONF_PORT, CONF_EVENT_PATH):
+                user_input.setdefault(key, None)
             errors = await self._validate(user_input)
             if not errors:
                 # Webhook-id en HMAC-geheim van een subscription bewaren
                 return self.async_update_reload_and_abort(entry, data={**entry.data, **user_input})
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema(user_input or entry.data),
+            data_schema=_schema(user_input or entry.data, password_optional=True),
             errors=errors,
         )
 
