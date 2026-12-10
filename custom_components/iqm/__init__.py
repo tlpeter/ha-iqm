@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import secrets
-from typing import Any
 
 import voluptuous as vol
 
@@ -26,19 +25,22 @@ from homeassistant.core import (
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
-    HomeAssistantError,
     ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
-from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError, build_event_payload
-from .coordinator import IqmPoller
+from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError
+from .sending import async_send_event
+from .snapshot import IqmSnapshotView
+from .tracker import OpenAlarms
+from .coordinator import IqmPoller, IqmServicesCoordinator
 from .models import IqmData
 from .subscription import IqmSubscription, async_delete_callback
 from .const import (
+    ATTR_CAMERA_ENTITY,
+    ATTR_CAMERA_URL,
     ATTR_CATEGORY,
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DEVICE_CODE,
@@ -51,10 +53,14 @@ from .const import (
     ATTR_PRIORITY,
     ATTR_SOURCE,
     ATTR_TYPE,
+    ATTR_WEB_URL,
     CONF_ALLOW_PRIVATE_CERT,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
     CONF_CALLBACK_URL,
+    CONF_MONITOR_SERVICES,
+    CONF_RESPONSE_TIMEOUT,
+    DEFAULT_RESPONSE_TIMEOUT,
     CONF_HMAC_SECRET,
     CONF_POLL_REQUESTS,
     CONF_POLL_RESPONSES,
@@ -68,14 +74,18 @@ from .const import (
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
     DOMAIN,
-    EVENT_SENT,
     SERVICE_SEND_EVENT,
-    SIGNAL_EVENT_RESULT,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.EVENT,
+    Platform.NOTIFY,
+    Platform.SENSOR,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type IqmConfigEntry = ConfigEntry[IqmData]
@@ -93,6 +103,9 @@ SEND_EVENT_SCHEMA = vol.Schema(
         vol.Optional(ATTR_MESSAGE, default=""): cv.string,
         vol.Optional(ATTR_EVENT_ID, default=""): cv.string,
         vol.Optional(ATTR_LOCATION_NAME, default=""): cv.string,
+        vol.Optional(ATTR_CAMERA_ENTITY): cv.entity_id,
+        vol.Optional(ATTR_CAMERA_URL, default=""): cv.string,
+        vol.Optional(ATTR_WEB_URL, default=""): cv.string,
         vol.Optional(ATTR_EXTRA): dict,
     }
 )
@@ -114,7 +127,8 @@ def _client_from_entry(hass: HomeAssistant, entry: ConfigEntry) -> IqmClient:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Registreer de actie iqm.send_event (één keer, voor alle systemen)."""
+    """Registreer de actie iqm.send_event en de URL voor camerabeelden (één keer)."""
+    hass.http.register_view(IqmSnapshotView(hass))
 
     async def handle_send_event(call: ServiceCall) -> ServiceResponse:
         entries = [
@@ -135,8 +149,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError("Er is geen actief IQ Messenger systeem ingesteld")
 
         entry: IqmConfigEntry = entries[0]
-        client = entry.runtime_data.client
-        payload = build_event_payload(
+        payload, result = await async_send_event(
+            hass,
+            entry,
             event_code=call.data[ATTR_EVENT_CODE],
             device_code=call.data[ATTR_DEVICE_CODE],
             source=call.data[ATTR_SOURCE],
@@ -147,23 +162,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             message=call.data[ATTR_MESSAGE],
             event_id=call.data[ATTR_EVENT_ID],
             location_name=call.data[ATTR_LOCATION_NAME],
+            camera_entity=call.data.get(ATTR_CAMERA_ENTITY),
+            camera_url=call.data[ATTR_CAMERA_URL],
+            web_url=call.data[ATTR_WEB_URL],
             extra=call.data.get(ATTR_EXTRA),
         )
-
-        try:
-            result = await client.send_event(payload)
-        except IqmAuthError as err:
-            _notify(hass, entry, payload, None, str(err))
-            raise HomeAssistantError(f"IQ Messenger weigert de inlog: {err}") from err
-        except IqmError as err:
-            _notify(hass, entry, payload, None, str(err))
-            raise HomeAssistantError(f"IQ Messenger niet bereikbaar: {err}") from err
-
-        _notify(hass, entry, payload, result.as_dict(), None)
-        if not result.ok:
-            raise HomeAssistantError(
-                f"IQ Messenger gaf status {result.status}: {result.body[:300]}"
-            )
         if call.return_response:
             return {"payload": payload, **result.as_dict()}
         return None
@@ -176,28 +179,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         supports_response=SupportsResponse.OPTIONAL,
     )
     return True
-
-
-def _notify(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    payload: dict[str, Any],
-    result: dict[str, Any] | None,
-    error: str | None,
-) -> None:
-    """Meld het resultaat aan de sensor en als HA-event (voor automations)."""
-    info = {
-        "config_entry_id": entry.entry_id,
-        "event_id": payload.get("id"),
-        "event_code": payload.get("eventCode"),
-        "device_code": payload.get("configurationItemCode"),
-        "message": payload.get("message"),
-        "ok": bool(result and result["ok"]),
-        "status": result["status"] if result else None,
-        "error": error,
-    }
-    hass.bus.async_fire(EVENT_SENT, info)
-    async_dispatcher_send(hass, SIGNAL_EVENT_RESULT.format(entry.entry_id), info)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
@@ -257,6 +238,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
                 poll_responses=receive_responses,
                 interval=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
             )
+
+    # Open alarmen bijhouden zodra reacties binnenkomen
+    if receive_responses:
+        data.tracker = OpenAlarms(
+            hass, entry.entry_id, int(options.get(CONF_RESPONSE_TIMEOUT, DEFAULT_RESPONSE_TIMEOUT))
+        )
+        entry.async_on_unload(data.tracker.start())
+
+    # Integratieservices van IQM monitoren (stilletjes uit als de API-gebruiker geen rechten heeft)
+    if options.get(CONF_MONITOR_SERVICES, True):
+        services = IqmServicesCoordinator(hass, entry, client)
+        await services.async_refresh()
+        if services.last_update_success:
+            data.services = services
+        else:
+            _LOGGER.info("Integratieservices niet te monitoren: %s", services.last_exception)
 
     entry.runtime_data = data
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))

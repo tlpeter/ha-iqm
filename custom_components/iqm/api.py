@@ -74,6 +74,8 @@ def build_event_payload(
     message: str = "",
     event_id: str = "",
     location_name: str = "",
+    camera_url: str = "",
+    web_url: str = "",
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Bouw de event-body zoals de IQM API Tool die verstuurt."""
@@ -89,6 +91,8 @@ def build_event_payload(
         "phase": phase,
         "priority": priority,
         "message": message,
+        "cameraUrl": camera_url,
+        "webUrl": web_url,
         "eventLocation": {
             "name": location_name,
             "geoName": location_name,
@@ -275,6 +279,12 @@ class IqmClient:
         """Reacties op eerder verstuurde events (GET /v3/event/responses)."""
         data = await self.get_json("/api/v3/event/responses")
         return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    async def get_integration_services(self) -> list[dict[str, Any]]:
+        data = await self.get_json("/api/v3/integration-services")
+        if isinstance(data, dict):
+            data = data.get("content") or data.get("items") or [data]
+        return [d for d in (data or []) if isinstance(d, dict)]
 
     async def get_version(self) -> dict[str, Any]:
         data = await self.get_json("/api/v3/version")

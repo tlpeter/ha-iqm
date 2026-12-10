@@ -10,6 +10,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 def no_version(request, aioclient_mock):
     if request.node.name != "test_receive_requests_and_responses":
         aioclient_mock.get("http://iqm.local:8080/api/v3/version", status=404)
+    if request.node.name != "test_integration_services":
+        aioclient_mock.get("http://iqm.local:8080/api/v3/integration-services", status=403)
 
 DATA = {"protocol":"http","host":"iqm.local","port":8080,"username":"u","password":"p","client_id":"web-rest-api","allow_private_certificate":False}
 
@@ -242,3 +244,81 @@ async def test_reconfigure_keeps_password(hass, aioclient_mock):
     assert e.data["password"] == "p" and e.data["port"] == 9090 and e.data["webhook_id"] == "w"
     token_calls = [c for c in aioclient_mock.mock_calls if ":9090/api/v2/token" in str(c[1])]
     assert token_calls[0][2]["password"] == "p"
+
+
+
+async def _setup(hass, aioclient_mock, options=None):
+    aioclient_mock.post("http://iqm.local:8080/api/v2/token", json={"access_token": "t", "expires_in": 300})
+    aioclient_mock.post("http://iqm.local:8080/api/v3/event", text="")
+    e = MockConfigEntry(domain="iqm", data=DATA, options=options or {})
+    e.add_to_hass(hass)
+    await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done()
+    return e
+
+
+async def test_camera_snapshot(hass, aioclient_mock, hass_client_no_auth):
+    from unittest.mock import patch
+    await hass.config.async_update(external_url="https://thuis.ui.nabu.casa")
+    e = await _setup(hass, aioclient_mock)
+    with patch("custom_components.iqm.snapshot._async_get_image", return_value=("image/jpeg", b"JPEGDATA")):
+        r = await hass.services.async_call("iqm", "send_event", {"event_code": "DEUR", "camera_entity": "camera.voordeur", "web_url": "https://x/dash"}, blocking=True, return_response=True)
+    url = r["payload"]["cameraUrl"]
+    assert url.startswith("https://thuis.ui.nabu.casa/api/iqm/snapshot/") and r["payload"]["webUrl"] == "https://x/dash"
+    client = await hass_client_no_auth()
+    resp = await client.get(url.replace("https://thuis.ui.nabu.casa", ""))
+    assert resp.status == 200 and await resp.read() == b"JPEGDATA"
+    resp = await client.get("/api/iqm/snapshot/raden")
+    assert resp.status == 404
+
+
+async def test_notify_entity(hass, aioclient_mock):
+    import pytest as _p
+    from homeassistant.exceptions import ServiceValidationError
+    e = await _setup(hass, aioclient_mock, {"notify_event_code": "MELDING", "notify_device_code": "HA"})
+    ent = [s.entity_id for s in hass.states.async_all("notify")][0]
+    await hass.services.async_call("notify", "send_message", {"entity_id": ent, "title": "Deur", "message": "open"}, blocking=True)
+    sent = aioclient_mock.mock_calls[-1][2]
+    assert sent["eventCode"] == "MELDING" and sent["configurationItemCode"] == "HA" and sent["message"] == "Deur: open"
+
+
+async def test_notify_without_code(hass, aioclient_mock):
+    from homeassistant.exceptions import ServiceValidationError
+    await _setup(hass, aioclient_mock)
+    ent = [s.entity_id for s in hass.states.async_all("notify")][0]
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("notify", "send_message", {"entity_id": ent, "message": "x"}, blocking=True)
+
+
+async def test_open_alarms_and_escalation(hass, aioclient_mock):
+    from datetime import timedelta
+    from pytest_homeassistant_custom_component.common import async_capture_events
+    from custom_components.iqm.coordinator import dispatch_response
+    aioclient_mock.get("http://iqm.local:8080/api/v3/event/responses", json=[])
+    e = await _setup(hass, aioclient_mock, {"poll_responses": True, "response_timeout": 5})
+    unanswered = async_capture_events(hass, "iqm_event_unanswered")
+    resps = async_capture_events(hass, "iqm_event_response")
+    await hass.services.async_call("iqm", "send_event", {"event_code": "A", "event_id": "id-a"}, blocking=True)
+    await hass.services.async_call("iqm", "send_event", {"event_code": "B", "event_id": "id-b"}, blocking=True)
+    await hass.async_block_till_done()
+    sensor = [s for s in hass.states.async_all("sensor") if "alarms" in s.attributes][0]
+    assert sensor.state == "2"
+    tracker = e.runtime_data.tracker
+    tracker.items["id-a"]["sent_at"] -= timedelta(minutes=6)
+    tracker.check_now(); tracker.check_now()
+    await hass.async_block_till_done()
+    assert len(unanswered) == 1 and unanswered[0].data["event_code"] == "A"
+    dispatch_response(hass, e.entry_id, {"id": "id-b", "responseCode": "ACCEPTED"}, e.runtime_data.client.sent)
+    await hass.async_block_till_done()
+    assert resps[-1].data["sent_event_code"] == "B" and "response_seconds" in resps[-1].data
+    sensor = hass.states.get(sensor.entity_id)
+    assert sensor.state == "1" and sensor.attributes["escalated"] == 1
+
+
+async def test_integration_services(hass, aioclient_mock):
+    aioclient_mock.get("http://iqm.local:8080/api/v3/integration-services", json=[
+        {"id": 1, "serviceId": "API01", "name": "REST API", "type": "REST_API", "host": "h", "heartbeat": True, "enabled": True, "port": 443},
+        {"id": 2, "serviceId": "ESPA", "name": "ESPA 4.4.4", "type": "ESPA", "enabled": False},
+    ])
+    await _setup(hass, aioclient_mock)
+    sv = {s.attributes.get("service_id"): s for s in hass.states.async_all("binary_sensor") if s.attributes.get("service_id")}
+    assert sv["API01"].state == "on" and sv["ESPA"].state == "off" and sv["API01"].attributes["heartbeat"] is True

@@ -33,11 +33,16 @@ from .const import (
     CONF_ALLOW_PRIVATE_CERT,
     CONF_CLIENT_ID,
     CONF_EVENT_PATH,
+    CONF_MONITOR_SERVICES,
+    CONF_NOTIFY_DEVICE_CODE,
+    CONF_NOTIFY_EVENT_CODE,
     CONF_POLL_REQUESTS,
     CONF_POLL_RESPONSES,
     CONF_PROTOCOL,
     CONF_RECEIVE_MODE,
+    CONF_RESPONSE_TIMEOUT,
     CONF_SCAN_INTERVAL,
+    DEFAULT_RESPONSE_TIMEOUT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_CLIENT_ID,
     DEFAULT_EVENT_PATH,
@@ -177,6 +182,7 @@ class IqmOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+            user_input[CONF_RESPONSE_TIMEOUT] = int(user_input[CONF_RESPONSE_TIMEOUT])
             return self.async_create_entry(data=user_input)
         opts = self.config_entry.options
         return self.async_show_form(
@@ -197,6 +203,23 @@ class IqmOptionsFlow(OptionsFlow):
                     ): NumberSelector(
                         NumberSelectorConfig(min=2, max=300, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
                     ),
+                    vol.Required(
+                        CONF_RESPONSE_TIMEOUT,
+                        default=opts.get(CONF_RESPONSE_TIMEOUT, DEFAULT_RESPONSE_TIMEOUT),
+                    ): NumberSelector(
+                        NumberSelectorConfig(min=0, max=240, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
+                    ),
+                    vol.Optional(
+                        CONF_NOTIFY_EVENT_CODE,
+                        description={"suggested_value": opts.get(CONF_NOTIFY_EVENT_CODE)},
+                    ): str,
+                    vol.Optional(
+                        CONF_NOTIFY_DEVICE_CODE,
+                        description={"suggested_value": opts.get(CONF_NOTIFY_DEVICE_CODE)},
+                    ): str,
+                    vol.Required(
+                        CONF_MONITOR_SERVICES, default=opts.get(CONF_MONITOR_SERVICES, True)
+                    ): bool,
                 }
             ),
         )

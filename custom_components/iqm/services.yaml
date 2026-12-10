@@ -23,6 +23,18 @@ send_event:
       example: Voordeur
       selector:
         text:
+    camera_entity:
+      selector:
+        entity:
+          domain: camera
+    camera_url:
+      selector:
+        text:
+          type: url
+    web_url:
+      selector:
+        text:
+          type: url
     source:
       selector:
         text:
