@@ -8,7 +8,7 @@ import secrets
 import voluptuous as vol
 
 from homeassistant.components import webhook
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -25,14 +25,14 @@ from homeassistant.core import (
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
-    ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import IqmAuthError, IqmClient, IqmConnectionError, IqmError
-from .sending import async_send_event
+from .management import async_register_management_services
+from .sending import async_send_event, resolve_entry
 from .snapshot import IqmSnapshotView
 from .tracker import OpenAlarms
 from .coordinator import IqmPoller, IqmServicesCoordinator
@@ -131,24 +131,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(IqmSnapshotView(hass))
 
     async def handle_send_event(call: ServiceCall) -> ServiceResponse:
-        entries = [
-            e
-            for e in hass.config_entries.async_entries(DOMAIN)
-            if e.state is ConfigEntryState.LOADED
-        ]
-        wanted = call.data.get(ATTR_CONFIG_ENTRY_ID)
-        if wanted:
-            entries = [e for e in entries if e.entry_id == wanted]
-            if not entries:
-                raise ServiceValidationError(f"Geen actief IQ Messenger systeem met id {wanted}")
-        elif len(entries) > 1:
-            raise ServiceValidationError(
-                "Er zijn meerdere IQ Messenger systemen; kies er één met config_entry_id"
-            )
-        if not entries:
-            raise ServiceValidationError("Er is geen actief IQ Messenger systeem ingesteld")
-
-        entry: IqmConfigEntry = entries[0]
+        entry: IqmConfigEntry = resolve_entry(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
         payload, result = await async_send_event(
             hass,
             entry,
@@ -178,6 +161,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=SEND_EVENT_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+    async_register_management_services(hass)
     return True
 
 

@@ -4,14 +4,32 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import IqmAuthError, IqmError, IqmResult, build_event_payload
-from .const import EVENT_SENT, SIGNAL_EVENT_RESULT
+from .const import DOMAIN, EVENT_SENT, SIGNAL_EVENT_RESULT
 from .snapshot import async_snapshot_url
+
+
+def resolve_entry(hass: HomeAssistant, wanted: str | None) -> ConfigEntry:
+    """Kies het IQ Messenger systeem voor een actie."""
+    entries = [
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED
+    ]
+    if wanted:
+        entries = [e for e in entries if e.entry_id == wanted]
+        if not entries:
+            raise ServiceValidationError(f"Geen actief IQ Messenger systeem met id {wanted}")
+    elif len(entries) > 1:
+        raise ServiceValidationError(
+            "Er zijn meerdere IQ Messenger systemen; kies er één met config_entry_id"
+        )
+    if not entries:
+        raise ServiceValidationError("Er is geen actief IQ Messenger systeem ingesteld")
+    return entries[0]
 
 
 async def async_send_event(

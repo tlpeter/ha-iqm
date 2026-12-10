@@ -57,3 +57,153 @@ send_event:
       advanced: true
       selector:
         object:
+
+create_configuration_item:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    entity_id:
+      selector:
+        entity:
+    code:
+      example: HA-BRIEVENBUS
+      selector:
+        text:
+    name:
+      example: Brievenbus
+      selector:
+        text:
+    type:
+      default: REST_API_DEVICE_CODE
+      selector:
+        text:
+    integration_service_id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    location_id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    dialback:
+      selector:
+        text:
+    group:
+      example: Home Assistant
+      selector:
+        text:
+
+update_configuration_item:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    code:
+      example: HA-BRIEVENBUS
+      selector:
+        text:
+    id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    type:
+      example: REST_API_DEVICE_CODE
+      selector:
+        text:
+    new_code:
+      selector:
+        text:
+    name:
+      selector:
+        text:
+    location_id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    dialback:
+      selector:
+        text:
+
+delete_configuration_item:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    code:
+      example: HA-BRIEVENBUS
+      selector:
+        text:
+    id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    type:
+      example: REST_API_DEVICE_CODE
+      selector:
+        text:
+
+add_to_group:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    group:
+      required: true
+      example: Home Assistant
+      selector:
+        text:
+    codes:
+      required: true
+      example: HA-BRIEVENBUS
+      selector:
+        text:
+          multiple: true
+    type:
+      selector:
+        text:
+
+remove_from_group:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    group:
+      required: true
+      selector:
+        text:
+    codes:
+      required: true
+      selector:
+        text:
+          multiple: true
+    type:
+      selector:
+        text:
+
+list_configuration_items:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: iqm
+    type:
+      example: REST_API_DEVICE_CODE
+      selector:
+        text:

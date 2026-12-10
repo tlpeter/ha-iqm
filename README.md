@@ -123,5 +123,29 @@ Velden van `iqm_event_request`: `id`, `timestamp`, `event_code`, `device_code`, 
 Velden van `iqm_event_response`: `id`, `timestamp`, `response_code`, `message`, `device_code`, `device_name`,
 `sent_event_code`, `sent_message`, `raw`.
 
+### Configuration items beheren
+Maak items in IQ Messenger aan vanuit Home Assistant, bijvoorbeeld direct van een sensor:
+
+```yaml
+action: iqm.create_configuration_item
+data:
+  entity_id: binary_sensor.brievenbus   # code wordt HA-BRIEVENBUS, naam de friendly name
+  group: Home Assistant                 # wordt aangemaakt als hij niet bestaat
+```
+
+- Type is standaard `REST_API_DEVICE_CODE`. De integratieservice wordt automatisch gekozen (die van bestaande
+  items van hetzelfde type, of de enige REST API-service); anders geef je `integration_service_id` op.
+- `iqm.update_configuration_item`: naam, code (`new_code`), locatie of dialback wijzigen; lege velden blijven gelijk.
+- `iqm.delete_configuration_item`: verwijderen (op code of id).
+- `iqm.add_to_group` / `iqm.remove_from_group`: leden toevoegen of weghalen; bestaande leden blijven staan.
+- `iqm.list_configuration_items`: lijst opvragen met `response_variable`.
+
+Hiervoor heeft de API-gebruiker beheerrechten op configuration items en groepen nodig.
+
+### Diagnostiek
+Via **Instellingen → Apparaten & diensten → IQ Messenger → ⋮ → Diagnostiek downloaden** krijg je een JSON-bestand
+met instellingen, versie, ontvangststatus, subscription, laatste callback, open alarmen en integratieservices.
+Gebruikersnaam, wachtwoord, HMAC-geheim, tokens en de webhook-/callback-URL worden weggelaten.
+
 ## Tests
 `python -m pytest --asyncio-mode=auto tests` (vereist `pytest-homeassistant-custom-component`).

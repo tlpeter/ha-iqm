@@ -322,3 +322,52 @@ async def test_integration_services(hass, aioclient_mock):
     await _setup(hass, aioclient_mock)
     sv = {s.attributes.get("service_id"): s for s in hass.states.async_all("binary_sensor") if s.attributes.get("service_id")}
     assert sv["API01"].state == "on" and sv["ESPA"].state == "off" and sv["API01"].attributes["heartbeat"] is True
+
+
+async def test_create_item_from_entity_with_new_group(hass, aioclient_mock):
+    B = "http://iqm.local:8080/api/v3"
+    aioclient_mock.get(f"{B}/configuration-items?type=REST_API_DEVICE_CODE", json=[{"id": 5, "code": "BESTAAND", "type": "REST_API_DEVICE_CODE", "integrationServiceId": 7}])
+    aioclient_mock.post(f"{B}/configuration-items", json={"id": 9, "code": "HA-BRIEVENBUS-VOORDEUR"})
+    aioclient_mock.get(f"{B}/configuration-groups", json=[])
+    aioclient_mock.post(f"{B}/configuration-groups", json={"id": 3, "name": "Home Assistant"})
+    e = await _setup(hass, aioclient_mock)
+    hass.states.async_set("binary_sensor.brievenbus_voordeur", "off", {"friendly_name": "Brievenbus voordeur"})
+    r = await hass.services.async_call("iqm", "create_configuration_item", {"entity_id": "binary_sensor.brievenbus_voordeur", "group": "Home Assistant"}, blocking=True, return_response=True)
+    posts = [c for c in aioclient_mock.mock_calls if c[0] == "POST" and "/configuration" in str(c[1])]
+    assert posts[0][2] == {"code": "HA-BRIEVENBUS-VOORDEUR", "name": "Brievenbus voordeur", "type": "REST_API_DEVICE_CODE", "integrationServiceId": 7}
+    assert posts[1][2]["configurationItemIds"] == [9] and posts[1][2]["type"] == "COMMON"
+    assert r["item"]["id"] == 9
+
+
+async def test_add_to_group_keeps_existing_members(hass, aioclient_mock):
+    B = "http://iqm.local:8080/api/v3"
+    aioclient_mock.get(f"{B}/configuration-groups", json=[{"id": 3, "name": "Thuis", "description": "d", "configurationItems": [{"id": 1}, {"id": 2}]}])
+    aioclient_mock.get(f"{B}/configuration-items", json=[{"id": 9, "code": "HA-X", "type": "REST_API_DEVICE_CODE"}])
+    aioclient_mock.put(f"{B}/configuration-groups/3", json={"id": 3})
+    await _setup(hass, aioclient_mock)
+    await hass.services.async_call("iqm", "add_to_group", {"group": "thuis", "codes": ["HA-X"]}, blocking=True)
+    put = [c for c in aioclient_mock.mock_calls if c[0] == "PUT"][0]
+    assert put[2] == {"name": "Thuis", "description": "d", "configurationItemIds": [1, 2, 9]}
+
+
+async def test_update_and_delete_item(hass, aioclient_mock):
+    B = "http://iqm.local:8080/api/v3"
+    aioclient_mock.get(f"{B}/configuration-items", json=[{"id": 9, "code": "HA-X", "name": "Oud", "locationId": 4, "dialback": "123"}])
+    aioclient_mock.put(f"{B}/configuration-items/9", json={"id": 9, "name": "Nieuw"})
+    aioclient_mock.delete(f"{B}/configuration-items/9", text="ok")
+    await _setup(hass, aioclient_mock)
+    await hass.services.async_call("iqm", "update_configuration_item", {"code": "ha-x", "name": "Nieuw"}, blocking=True)
+    put = [c for c in aioclient_mock.mock_calls if c[0] == "PUT"][0]
+    assert put[2]["name"] == "Nieuw" and put[2]["locationId"] == 4 and put[2]["dialback"] == "123" and put[2]["code"] == "HA-X"
+    await hass.services.async_call("iqm", "delete_configuration_item", {"code": "HA-X"}, blocking=True)
+    assert any(c[0] == "DELETE" for c in aioclient_mock.mock_calls)
+    r = await hass.services.async_call("iqm", "list_configuration_items", {}, blocking=True, return_response=True)
+    assert r["items"][0]["code"] == "HA-X"
+
+
+async def test_diagnostics_redacted(hass, aioclient_mock):
+    from custom_components.iqm.diagnostics import async_get_config_entry_diagnostics
+    e = await _setup(hass, aioclient_mock)
+    d = await async_get_config_entry_diagnostics(hass, e)
+    text = str(d)
+    assert "'p'" not in text and d["entry"]["data"]["password"] == "**REDACTED**" and d["entry"]["data"]["username"] == "**REDACTED**"

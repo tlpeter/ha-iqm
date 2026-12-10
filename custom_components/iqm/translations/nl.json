@@ -179,6 +179,166 @@
           "description": "Link die als webUrl meegaat, bijv. naar een dashboard."
         }
       }
+    },
+    "create_configuration_item": {
+      "name": "Configuration item aanmaken",
+      "description": "Maak een configuration item aan in IQ Messenger, eventueel afgeleid van een HA-entity en in een groep gezet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Leid code (HA-…) en naam af van deze entity."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Code van het configuration item."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Weergavenaam in IQ Messenger."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        },
+        "integration_service_id": {
+          "name": "Integratieservice-ID",
+          "description": "Leeg laten om automatisch te kiezen."
+        },
+        "location_id": {
+          "name": "Locatie-ID",
+          "description": "Locatie uit /v3/locations."
+        },
+        "dialback": {
+          "name": "Dialback",
+          "description": "Terugbelnummer of -adres."
+        },
+        "group": {
+          "name": "Groep",
+          "description": "In deze COMMON-groep zetten (wordt aangemaakt als hij niet bestaat)."
+        }
+      }
+    },
+    "update_configuration_item": {
+      "name": "Configuration item wijzigen",
+      "description": "Wijzig naam, code, locatie of dialback. Lege velden houden hun waarde.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Code van het configuration item."
+        },
+        "id": {
+          "name": "ID",
+          "description": "Id van het configuration item (in plaats van de code)."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        },
+        "new_code": {
+          "name": "Nieuwe code",
+          "description": "Nieuwe code voor het item."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Weergavenaam in IQ Messenger."
+        },
+        "location_id": {
+          "name": "Locatie-ID",
+          "description": "Locatie uit /v3/locations."
+        },
+        "dialback": {
+          "name": "Dialback",
+          "description": "Terugbelnummer of -adres."
+        }
+      }
+    },
+    "delete_configuration_item": {
+      "name": "Configuration item verwijderen",
+      "description": "Verwijder een configuration item. IQ Messenger past de betrokken flows aan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Code van het configuration item."
+        },
+        "id": {
+          "name": "ID",
+          "description": "Id van het configuration item (in plaats van de code)."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        }
+      }
+    },
+    "add_to_group": {
+      "name": "Aan groep toevoegen",
+      "description": "Voeg configuration items toe aan een bestaande groep; bestaande leden blijven staan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "group": {
+          "name": "Groep",
+          "description": "Naam of id van de groep."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "Eén of meer codes van configuration items."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        }
+      }
+    },
+    "remove_from_group": {
+      "name": "Uit groep halen",
+      "description": "Haal configuration items uit een groep.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "group": {
+          "name": "Groep",
+          "description": "Naam of id van de groep."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "Eén of meer codes van configuration items."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        }
+      }
+    },
+    "list_configuration_items": {
+      "name": "Configuration items opvragen",
+      "description": "Geeft de configuration items terug (gebruik met response_variable).",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger systeem",
+          "description": "Alleen nodig bij meer dan één systeem."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Itemtype, bijv. REST_API_DEVICE_CODE. Nodig als een code bij meerdere types bestaat."
+        }
+      }
     }
   },
   "options": {
