@@ -26,6 +26,8 @@ async def async_setup_entry(
         entities.append(IqmSubscriptionSensor(entry))
     if entry.runtime_data.tracker is not None:
         entities.append(IqmOpenAlarmsSensor(entry))
+    if entry.runtime_data.item_types:
+        entities.append(IqmItemTypesSensor(entry))
     async_add_entities(entities)
 
 
@@ -166,3 +168,25 @@ class IqmOpenAlarmsSensor(SensorEntity):
             "escalated": sum(1 for a in alarms if a["escalated"]),
             "timeout_minutes": tracker.timeout.total_seconds() / 60 if tracker.timeout else None,
         }
+
+
+class IqmItemTypesSensor(SensorEntity):
+    """Configuration item-types waarvoor dit IQ Messenger systeem een licentie heeft."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "item_types"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:format-list-bulleted-type"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_item_types"
+        self._attr_device_info = device_info(entry)
+
+    @property
+    def native_value(self) -> int:
+        return len(self._entry.runtime_data.item_types)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"types": sorted(self._entry.runtime_data.item_types)}

@@ -23,3 +23,4 @@ class IqmData:
     receive_requests: bool = False
     receive_responses: bool = False
     version: dict[str, Any] = field(default_factory=dict)
+    item_types: list[str] = field(default_factory=list)

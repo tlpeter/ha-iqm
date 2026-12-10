@@ -78,6 +78,9 @@
       },
       "open_alarms": {
         "name": "Waiting for response"
+      },
+      "item_types": {
+        "name": "Item types"
       }
     },
     "binary_sensor": {
@@ -177,6 +180,166 @@
         "web_url": {
           "name": "Web URL",
           "description": "Link sent as webUrl, e.g. to a dashboard."
+        }
+      }
+    },
+    "create_configuration_item": {
+      "name": "Create configuration item",
+      "description": "Create a configuration item in IQ Messenger, optionally derived from a Home Assistant entity and added to a group.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Derive code (HA-…) and name from this entity."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Configuration item code."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Display name in IQ Messenger."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
+        },
+        "integration_service_id": {
+          "name": "Integration service ID",
+          "description": "Leave empty to pick it automatically."
+        },
+        "location_id": {
+          "name": "Location ID",
+          "description": "Location from /v3/locations."
+        },
+        "dialback": {
+          "name": "Dialback",
+          "description": "Dialback number or address."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Add to this COMMON group (created if it does not exist)."
+        }
+      }
+    },
+    "update_configuration_item": {
+      "name": "Update configuration item",
+      "description": "Change name, code, location or dialback. Fields left empty keep their value.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Configuration item code."
+        },
+        "id": {
+          "name": "ID",
+          "description": "Configuration item id (instead of code)."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
+        },
+        "new_code": {
+          "name": "New code",
+          "description": "Rename the code."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Display name in IQ Messenger."
+        },
+        "location_id": {
+          "name": "Location ID",
+          "description": "Location from /v3/locations."
+        },
+        "dialback": {
+          "name": "Dialback",
+          "description": "Dialback number or address."
+        }
+      }
+    },
+    "delete_configuration_item": {
+      "name": "Delete configuration item",
+      "description": "Delete a configuration item. IQ Messenger updates the affected event flows.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Configuration item code."
+        },
+        "id": {
+          "name": "ID",
+          "description": "Configuration item id (instead of code)."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
+        }
+      }
+    },
+    "add_to_group": {
+      "name": "Add to group",
+      "description": "Add configuration items to an existing group; existing members are kept.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Group name or id."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "One or more configuration item codes."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
+        }
+      }
+    },
+    "remove_from_group": {
+      "name": "Remove from group",
+      "description": "Remove configuration items from a group.",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Group name or id."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "One or more configuration item codes."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
+        }
+      }
+    },
+    "list_configuration_items": {
+      "name": "List configuration items",
+      "description": "Returns the configuration items (use with response_variable).",
+      "fields": {
+        "config_entry_id": {
+          "name": "IQ Messenger system",
+          "description": "Only needed with more than one system."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Item type, e.g. REST_API_DEVICE_CODE. Needed when a code exists for several types."
         }
       }
     }

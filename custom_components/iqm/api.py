@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from urllib.parse import quote
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -328,3 +329,48 @@ class IqmClient:
         if not result.ok:
             raise IqmError(f"Subscription-test gaf status {result.status}: {result.body[:200]}")
         return json.loads(result.body) if result.body.strip() else {}
+
+    # ---------- configuration items en groepen ----------
+
+    async def _json_call(self, method: str, path: str, payload: Any = None) -> Any:
+        result = await self._request(method, path, payload)
+        if result.status in (401, 403):
+            raise IqmAuthError(f"Geen rechten voor {method} {path} ({result.status}): {result.body[:200]}")
+        if not result.ok:
+            raise IqmError(f"{method} {path} gaf status {result.status}: {result.body[:300]}")
+        if not result.body.strip():
+            return None
+        try:
+            return json.loads(result.body)
+        except ValueError:
+            return result.body
+
+    async def list_configuration_items(self, item_type: str | None = None) -> list[dict[str, Any]]:
+        path = "/api/v3/configuration-items"
+        if item_type:
+            path += f"?type={quote(item_type)}"
+        data = await self._json_call("GET", path)
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    async def create_configuration_item(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._json_call("POST", "/api/v3/configuration-items", item) or {}
+
+    async def update_configuration_item(self, item_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        return await self._json_call("PUT", f"/api/v3/configuration-items/{item_id}", fields) or {}
+
+    async def delete_configuration_item(self, item_id: int) -> None:
+        await self._json_call("DELETE", f"/api/v3/configuration-items/{item_id}")
+
+    async def list_item_types(self) -> list[str]:
+        data = await self._json_call("GET", "/api/v3/configuration-items/types")
+        return [str(t) for t in data] if isinstance(data, list) else []
+
+    async def list_configuration_groups(self) -> list[dict[str, Any]]:
+        data = await self._json_call("GET", "/api/v3/configuration-groups")
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    async def create_configuration_group(self, group: dict[str, Any]) -> dict[str, Any]:
+        return await self._json_call("POST", "/api/v3/configuration-groups", group) or {}
+
+    async def update_configuration_group(self, group_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        return await self._json_call("PUT", f"/api/v3/configuration-groups/{group_id}", fields) or {}
