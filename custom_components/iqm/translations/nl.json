@@ -78,6 +78,9 @@
       },
       "open_alarms": {
         "name": "Wacht op reactie"
+      },
+      "item_types": {
+        "name": "Itemtypes"
       }
     },
     "binary_sensor": {

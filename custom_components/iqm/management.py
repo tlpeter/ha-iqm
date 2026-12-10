@@ -127,6 +127,20 @@ async def _resolve_service_id(client: IqmClient, item_type: str, given: int | No
     )
 
 
+async def _check_type(hass: HomeAssistant, call: ServiceCall, client: IqmClient, item_type: str) -> None:
+    """Controleer het type tegen de gelicentieerde types van dit IQM-systeem."""
+    entry = resolve_entry(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+    try:
+        types = await client.list_item_types()
+    except IqmError:
+        return  # niet op te vragen: laat IQM zelf beslissen
+    entry.runtime_data.item_types = types
+    if types and item_type not in types:
+        raise ServiceValidationError(
+            f"Type {item_type} heeft geen licentie op dit IQ Messenger systeem. Mogelijk: {', '.join(sorted(types))}"
+        )
+
+
 async def _find_group(client: IqmClient, group: str) -> dict[str, Any] | None:
     groups = await client.list_configuration_groups()
     for g in groups:
@@ -177,6 +191,7 @@ def async_register_management_services(hass: HomeAssistant) -> None:
         item_type = call.data[ATTR_ITEM_TYPE]
 
         async def run() -> dict[str, Any]:
+            await _check_type(hass, call, client, item_type)
             existing = [
                 i
                 for i in await client.list_configuration_items(item_type)

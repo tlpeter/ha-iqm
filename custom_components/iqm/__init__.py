@@ -182,6 +182,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: IqmConfigEntry) -> bool:
     except IqmError as err:
         _LOGGER.debug("Versie van IQ Messenger niet opgehaald: %s", err)
 
+    try:
+        data.item_types = await client.list_item_types()
+    except IqmError as err:
+        _LOGGER.debug("Itemtypes van IQ Messenger niet opgehaald: %s", err)
+
     options = entry.options
     receive_requests = options.get(CONF_POLL_REQUESTS, False)
     receive_responses = options.get(CONF_POLL_RESPONSES, False)

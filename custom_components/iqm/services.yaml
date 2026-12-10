@@ -79,7 +79,16 @@ create_configuration_item:
     type:
       default: REST_API_DEVICE_CODE
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY
     integration_service_id:
       selector:
         number:
@@ -115,9 +124,17 @@ update_configuration_item:
           min: 1
           mode: box
     type:
-      example: REST_API_DEVICE_CODE
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY
     new_code:
       selector:
         text:
@@ -150,9 +167,17 @@ delete_configuration_item:
           min: 1
           mode: box
     type:
-      example: REST_API_DEVICE_CODE
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY
 
 add_to_group:
   fields:
@@ -174,7 +199,16 @@ add_to_group:
           multiple: true
     type:
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY
 
 remove_from_group:
   fields:
@@ -194,7 +228,16 @@ remove_from_group:
           multiple: true
     type:
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY
 
 list_configuration_items:
   fields:
@@ -204,6 +247,14 @@ list_configuration_items:
         config_entry:
           integration: iqm
     type:
-      example: REST_API_DEVICE_CODE
       selector:
-        text:
+        select:
+          custom_value: true
+          options:
+            - REST_API_DEVICE_CODE
+            - REST_API_EVENT_CODE
+            - REST_API_SOURCE
+            - REST_API_CATEGORY
+            - REST_API_TYPE
+            - REST_API_PHASE
+            - REST_API_PRIORITY

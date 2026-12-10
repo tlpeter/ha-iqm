@@ -361,6 +361,10 @@ class IqmClient:
     async def delete_configuration_item(self, item_id: int) -> None:
         await self._json_call("DELETE", f"/api/v3/configuration-items/{item_id}")
 
+    async def list_item_types(self) -> list[str]:
+        data = await self._json_call("GET", "/api/v3/configuration-items/types")
+        return [str(t) for t in data] if isinstance(data, list) else []
+
     async def list_configuration_groups(self) -> list[dict[str, Any]]:
         data = await self._json_call("GET", "/api/v3/configuration-groups")
         return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []

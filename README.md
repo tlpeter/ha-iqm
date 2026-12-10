@@ -133,6 +133,10 @@ data:
   group: Home Assistant                 # wordt aangemaakt als hij niet bestaat
 ```
 
+- Type kies je uit de REST API-types (`REST_API_DEVICE_CODE`, `REST_API_EVENT_CODE`, `REST_API_SOURCE`,
+  `REST_API_CATEGORY`, `REST_API_TYPE`, `REST_API_PHASE`, `REST_API_PRIORITY`) of typ je zelf. Bij aanmaken
+  controleert HA het type tegen `/v3/configuration-items/types`; de sensor **Itemtypes** toont welke types jouw
+  systeem kent.
 - Type is standaard `REST_API_DEVICE_CODE`. De integratieservice wordt automatisch gekozen (die van bestaande
   items van hetzelfde type, of de enige REST API-service); anders geef je `integration_service_id` op.
 - `iqm.update_configuration_item`: naam, code (`new_code`), locatie of dialback wijzigen; lege velden blijven gelijk.

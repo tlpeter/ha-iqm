@@ -78,6 +78,9 @@
       },
       "open_alarms": {
         "name": "Waiting for response"
+      },
+      "item_types": {
+        "name": "Item types"
       }
     },
     "binary_sensor": {

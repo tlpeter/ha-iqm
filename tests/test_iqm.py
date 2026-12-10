@@ -12,6 +12,8 @@ def no_version(request, aioclient_mock):
         aioclient_mock.get("http://iqm.local:8080/api/v3/version", status=404)
     if request.node.name != "test_integration_services":
         aioclient_mock.get("http://iqm.local:8080/api/v3/integration-services", status=403)
+    if request.node.name != "test_create_item_unlicensed_type":
+        aioclient_mock.get("http://iqm.local:8080/api/v3/configuration-items/types", status=403)
 
 DATA = {"protocol":"http","host":"iqm.local","port":8080,"username":"u","password":"p","client_id":"web-rest-api","allow_private_certificate":False}
 
@@ -371,3 +373,14 @@ async def test_diagnostics_redacted(hass, aioclient_mock):
     d = await async_get_config_entry_diagnostics(hass, e)
     text = str(d)
     assert "'p'" not in text and d["entry"]["data"]["password"] == "**REDACTED**" and d["entry"]["data"]["username"] == "**REDACTED**"
+
+
+async def test_create_item_unlicensed_type(hass, aioclient_mock):
+    from homeassistant.exceptions import ServiceValidationError
+    aioclient_mock.get("http://iqm.local:8080/api/v3/configuration-items/types", json=["REST_API_DEVICE_CODE", "REST_API_EVENT_CODE"])
+    e = await _setup(hass, aioclient_mock)
+    assert e.runtime_data.item_types == ["REST_API_DEVICE_CODE", "REST_API_EVENT_CODE"]
+    types_sensor = [s for s in hass.states.async_all("sensor") if s.attributes.get("types")][0]
+    assert types_sensor.state == "2"
+    with pytest.raises(ServiceValidationError, match="REST_API_EVENT_CODE"):
+        await hass.services.async_call("iqm", "create_configuration_item", {"code": "X", "name": "X", "type": "ESPA_DEVICE"}, blocking=True)
