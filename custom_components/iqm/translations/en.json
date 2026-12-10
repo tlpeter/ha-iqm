@@ -75,6 +75,9 @@
           "error": "Error",
           "unknown": "Unknown"
         }
+      },
+      "open_alarms": {
+        "name": "Waiting for response"
       }
     },
     "binary_sensor": {
@@ -162,6 +165,18 @@
         "extra": {
           "name": "Extra fields",
           "description": "Raw JSON fields merged into the event body."
+        },
+        "camera_entity": {
+          "name": "Camera",
+          "description": "Takes a snapshot and sends a temporary public link as cameraUrl (valid 24 h)."
+        },
+        "camera_url": {
+          "name": "Camera URL",
+          "description": "Own link to an image or stream (overrides camera)."
+        },
+        "web_url": {
+          "name": "Web URL",
+          "description": "Link sent as webUrl, e.g. to a dashboard."
         }
       }
     }
@@ -175,11 +190,18 @@
           "receive_mode": "Receive via",
           "poll_requests": "Receive requests from IQM flows",
           "poll_responses": "Receive responses to sent events",
-          "scan_interval": "Poll interval (poll only)"
+          "scan_interval": "Poll interval (poll only)",
+          "response_timeout": "Escalate after no response (0 = off)",
+          "notify_event_code": "Event code for notify",
+          "notify_device_code": "Device code for notify",
+          "monitor_services": "Monitor IQM integration services"
         },
         "data_description": {
           "poll_requests": "Events an IQM flow sends to a REST API configuration item. Fires iqm_event_request.",
-          "poll_responses": "E.g. accepted alarms. Fires iqm_event_response."
+          "poll_responses": "E.g. accepted alarms. Fires iqm_event_response.",
+          "response_timeout": "Only with responses on. Fires iqm_event_unanswered once per event.",
+          "notify_event_code": "Used by the notify entity (notify.send_message).",
+          "monitor_services": "GET /v3/integration-services every minute: one sensor per service."
         }
       }
     }

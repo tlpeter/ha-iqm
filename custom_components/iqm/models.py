@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Any
 from .api import IqmClient
 
 if TYPE_CHECKING:
-    from .coordinator import IqmPoller
+    from .coordinator import IqmPoller, IqmServicesCoordinator
+    from .tracker import OpenAlarms
     from .subscription import IqmSubscription
 
 
@@ -17,6 +18,8 @@ class IqmData:
     client: IqmClient
     poller: IqmPoller | None = None
     subscription: IqmSubscription | None = None
+    tracker: OpenAlarms | None = None
+    services: IqmServicesCoordinator | None = None
     receive_requests: bool = False
     receive_responses: bool = False
     version: dict[str, Any] = field(default_factory=dict)

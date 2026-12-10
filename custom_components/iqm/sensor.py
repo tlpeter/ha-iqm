@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import SIGNAL_EVENT_RESULT, SIGNAL_SUBSCRIPTION
+from .const import SIGNAL_EVENT_RESULT, SIGNAL_OPEN_ALARMS, SIGNAL_SUBSCRIPTION
 from .entity import device_info
 
 
@@ -24,6 +24,8 @@ async def async_setup_entry(
         entities.append(IqmVersionSensor(entry))
     if entry.runtime_data.subscription is not None:
         entities.append(IqmSubscriptionSensor(entry))
+    if entry.runtime_data.tracker is not None:
+        entities.append(IqmOpenAlarmsSensor(entry))
     async_add_entities(entities)
 
 
@@ -57,6 +59,7 @@ class IqmLastEventSensor(SensorEntity):
             "sent_at": dt_util.now().isoformat(),
             "event_id": info.get("event_id"),
             "event_code": info.get("event_code"),
+            "camera_url": info.get("camera_url"),
             "device_code": info.get("device_code"),
             "message": info.get("message"),
             "http_status": info.get("status"),
@@ -127,4 +130,39 @@ class IqmSubscriptionSensor(SensorEntity):
             "last_callback_signature_headers": last.get("signature_headers"),
             "last_callback_header_names": last.get("header_names"),
             "last_callback_body": last.get("body"),
+        }
+
+
+class IqmOpenAlarmsSensor(SensorEntity):
+    """Aantal verstuurde events waarop IQ Messenger nog niet gereageerd heeft."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "open_alarms"
+    _attr_icon = "mdi:bell-ring-outline"
+    _attr_native_unit_of_measurement = "alarmen"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_open_alarms"
+        self._attr_device_info = device_info(entry)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_OPEN_ALARMS.format(self._entry.entry_id), self.async_write_ha_state
+            )
+        )
+
+    @property
+    def native_value(self) -> int:
+        return len(self._entry.runtime_data.tracker.items)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        tracker = self._entry.runtime_data.tracker
+        alarms = tracker.as_list()
+        return {
+            "alarms": alarms,
+            "escalated": sum(1 for a in alarms if a["escalated"]),
+            "timeout_minutes": tracker.timeout.total_seconds() / 60 if tracker.timeout else None,
         }

@@ -112,6 +112,14 @@ def dispatch_response(
     hass: HomeAssistant, entry_id: str, raw: dict[str, Any], sent: dict[str, dict[str, Any]], extra: dict[str, Any] | None = None
 ) -> None:
     data = {"config_entry_id": entry_id, **normalize_response(raw, sent), **(extra or {})}
+    entry = hass.config_entries.async_get_entry(entry_id)
+    tracker = getattr(getattr(entry, "runtime_data", None), "tracker", None) if entry else None
+    if tracker is not None and data.get("id") is not None:
+        item = tracker.resolve(data["id"])
+        if item is not None:
+            data["response_seconds"] = round((dt_util.utcnow() - item["sent_at"]).total_seconds())
+            if data.get("sent_event_code") is None:
+                data["sent_event_code"] = item["event_code"]
     hass.bus.async_fire(EVENT_RESPONSE, data)
     async_dispatcher_send(hass, SIGNAL_RESPONSE.format(entry_id), data)
 
@@ -174,3 +182,24 @@ class IqmPoller(DataUpdateCoordinator[dict[str, Any]]):
                 self.counts["responses"] += 1
 
         return {"last_poll": dt_util.utcnow().isoformat(), **self.counts}
+
+
+class IqmServicesCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
+    """Haalt elke minuut de integratieservices op (GET /v3/integration-services)."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: IqmClient) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} services {entry.title}",
+            update_interval=timedelta(minutes=1),
+        )
+        self.client = client
+
+    async def _async_update_data(self) -> dict[str, dict[str, Any]]:
+        try:
+            services = await self.client.get_integration_services()
+        except IqmError as err:
+            raise UpdateFailed(str(err)) from err
+        return {str(s.get("id")): s for s in services if s.get("id") is not None}

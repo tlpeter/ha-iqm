@@ -75,6 +75,9 @@
           "error": "Fout",
           "unknown": "Onbekend"
         }
+      },
+      "open_alarms": {
+        "name": "Wacht op reactie"
       }
     },
     "binary_sensor": {
@@ -162,6 +165,18 @@
         "extra": {
           "name": "Extra velden",
           "description": "Ruwe JSON-velden die aan de event-body worden toegevoegd."
+        },
+        "camera_entity": {
+          "name": "Camera",
+          "description": "Maakt een momentopname en stuurt een tijdelijke publieke link mee als cameraUrl (24 uur geldig)."
+        },
+        "camera_url": {
+          "name": "Camera-URL",
+          "description": "Eigen link naar een beeld of stream (gaat voor camera)."
+        },
+        "web_url": {
+          "name": "Web-URL",
+          "description": "Link die als webUrl meegaat, bijv. naar een dashboard."
         }
       }
     }
@@ -175,11 +190,18 @@
           "receive_mode": "Ontvangen via",
           "poll_requests": "Opdrachten uit IQM-flows ontvangen",
           "poll_responses": "Reacties op verstuurde events ontvangen",
-          "scan_interval": "Ophaalinterval (alleen bij ophalen)"
+          "scan_interval": "Ophaalinterval (alleen bij ophalen)",
+          "response_timeout": "Escaleren na geen reactie (0 = uit)",
+          "notify_event_code": "Eventcode voor notify",
+          "notify_device_code": "Devicecode voor notify",
+          "monitor_services": "Integratieservices van IQM monitoren"
         },
         "data_description": {
           "poll_requests": "Events die een IQM-flow naar een REST API-configuration item stuurt. Vuurt iqm_event_request af.",
-          "poll_responses": "Bijv. geaccepteerde alarmen. Vuurt iqm_event_response af."
+          "poll_responses": "Bijv. geaccepteerde alarmen. Vuurt iqm_event_response af.",
+          "response_timeout": "Alleen met reacties aan. Vuurt iqm_event_unanswered één keer per event af.",
+          "notify_event_code": "Gebruikt door de notify-entity (notify.send_message).",
+          "monitor_services": "GET /v3/integration-services elke minuut: één sensor per service."
         }
       }
     }
